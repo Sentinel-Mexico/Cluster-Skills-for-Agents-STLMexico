@@ -1,11 +1,11 @@
 ---
 name: artisan-web-design
-description: "Unified anti-AI-slop web design, art direction, copywriting firewall, and modern web platform engineering skill fusing Impeccable, Hallmark, Taste-Skill, Awesome-DESIGN.md, GoogleChrome/modern-web-guidance, and the 19 Anti-AI Web Signals firewall. Enforces business-kind routing, 9-section DESIGN.md contracts, native Baseline/Modern Web APIs (OKLCH, light-dark, @container, subgrid, Anchor Positioning, Popover, <dialog>, View Transitions, Scroll-Driven Animations, @starting-style, field-sizing, :user-invalid, fetchpriority), Hero-first builds, P-H-E-S-R-V critiques, tactical steering commands (/bolder, /quieter, /distill, /typeset, /harden, /critique, /audit, /modernize), and deterministic sloplint + legacy-scan verification. Use whenever building, designing, redesigning, modernizing, or auditing any website, landing page, or frontend UI."
+description: "Unified anti-AI-slop web design, art direction, copywriting firewall, and modern web platform engineering skill (v1.1.0) fusing Impeccable, Hallmark, Taste-Skill, Awesome-DESIGN.md, GoogleChrome/modern-web-guidance, frontend-slides, and the 19 Anti-AI Web Signals firewall. Enforces business-kind routing, DESIGN.md contracts, Modern Web APIs (OKLCH, light-dark, @container, subgrid, Popover, <dialog>, View Transitions, @starting-style), Hero-first builds, P-H-E-S-R-V critiques, tactical steering, sloplint verification, zero-dependency native 16:9 (1920x1080) HTML slide presentations, stdlib PowerPoint (.pptx) to web conversion, and cognitive slide-density linting."
 license: MIT
 compatibility: Universal (Python 3.10+, Modern HTML5/CSS3/JS, React, Next.js, Astro, Vue, Svelte, Tailwind)
 metadata:
   author: "Sentinel Mexico"
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/artisan-web-design"
 allowed-tools: Bash(python3:*) Read Write
@@ -116,3 +116,30 @@ python3 scripts/design_engine.py --lint --target <ruta>
 ## Stage 6: Comandos Tácticos (`Steer`, `Review` & `Modernize`)
 
 Cuando el usuario invoque un comando táctico (`/bolder`, `/quieter`, `/distill`, `/colorize`, `/typeset`, `/layout`, `/animate`, `/delight`, `/overdrive`, `/polish`, `/harden`, `/clarify`, `/adapt`, `/optimize`, `/critique`, `/audit`, `/modernize`), lee `references/steer-playbooks.md` (y `references/modern-web-platform.md` para `/modernize`), ejecuta el ajuste y valida de nuevo con `--lint`.
+
+---
+
+## Stage 7: Native 16:9 HTML Presentations & PowerPoint Conversion (`frontend-slides` Mode)
+
+1. **Zero-Dependency Fixed 16:9 Stage (`1920x1080`):**
+   - When asked to build a slide deck, pitch deck, keynote, or convert a `.pptx` file, **never** import external presentation frameworks (no Reveal.js, Swiper, or CDN scripts).
+   - Use the fixed `1920x1080` (`16:9`) virtual stage scaled proportionally via `--slide-scale: min(calc(100vw / 1920), calc(100vh / 1080))` with `overflow: hidden` per slide.
+2. **Visual Style Discovery & Archetype Pairing:**
+   - Apply the user's visual references or one of the 18 curated archetypes (`DESIGN.md` tokens, `oklch()` palettes, asymmetric grids, and native `document.startViewTransition()` slide changes).
+3. **Cognitive Density & Slide Craft Rules (`--lint-slides`):**
+   - **60–80 Words Max per Slide:** Split dense prose into sequential visual slides, large typographic callouts, or comparison grids.
+   - **Keyboard, Overview & Print-to-PDF Parity:** Every deck supports `ArrowRight`/`ArrowLeft`/`Space` navigation, `G` overview grid mode, `F` fullscreen, `S` speaker notes drawer, and `@media print` (`@page { size: 1920px 1080px; margin: 0; }`).
+4. **CLI Commands for Slides & `.pptx` Conversion:**
+   ```bash
+   # Scaffold a zero-dependency 16:9 (1920x1080) native HTML presentation
+   python3 skills/artisan-web-design/scripts/design_engine.py --root . \
+     --scaffold-slides --title "Sentinel Architecture Deck" --output public/slides.html
+
+   # Convert a PowerPoint (.pptx) file into a native 16:9 HTML deck (extracts slides, notes & media)
+   python3 skills/artisan-web-design/scripts/design_engine.py --root . \
+     --convert-pptx docs/presentation.pptx --output public/slides.html
+
+   # Audit an HTML slide deck for 1920x1080 stage invariants, <=80 words/slide & zero dependencies
+   python3 skills/artisan-web-design/scripts/design_engine.py --root . \
+     --lint-slides public/slides.html
+   ```

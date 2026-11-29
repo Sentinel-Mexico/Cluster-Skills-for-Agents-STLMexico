@@ -16,6 +16,7 @@ import urllib.request
 CACHE_TTL_SECONDS = 86400  # 24 horas
 DEFAULT_REPO = "Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
 DEFAULT_SKILL = "artisan-web-design"
+LOCAL_VERSION = "1.1.0"
 HTTP_TIMEOUT_SECONDS = 3.0
 
 
@@ -31,7 +32,7 @@ def extract_skill_metadata(skill_md_path: str) -> dict[str, str]:
     """Extrae name, version, skill-origin y repository del frontmatter de SKILL.md."""
     metadata = {
         "name": DEFAULT_SKILL,
-        "version": "1.0.0",
+        "version": LOCAL_VERSION,
         "origin": f"skills/{DEFAULT_SKILL}",
         "repository": DEFAULT_REPO,
     }

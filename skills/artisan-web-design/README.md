@@ -1,13 +1,13 @@
 # Artisan Web Design (`artisan-web-design`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Unified anti-AI-slop web design, art direction, copywriting firewall, and modern web platform engineering skill governed under the open **agentskills.io** standard and **Sentinel Mexico** `Code-as-Skill` methodology.
+Unified anti-AI-slop web design, art direction, copywriting firewall, modern web platform engineering, and zero-dependency native 16:9 (`1920x1080`) HTML slide decks + stdlib `.pptx` converter (`v1.1.0`).
 
 ---
 
@@ -23,6 +23,7 @@ Unified anti-AI-slop web design, art direction, copywriting firewall, and modern
 - **Business-Kind Routing (`--deal`):** Resolves palette, typography, layout rhythm, and hero structure based on target business kind and mode.
 - **Contract-Driven Builds (`--init-contracts`):** Generates structured `DESIGN.md` and `PRODUCT.md` specifications before writing UI code.
 - **Deterministic Anti-Slop & Legacy Scanner (`--lint`):** Detects generic clichés, banned visual patterns, and legacy CSS/JS constructs in target codebases.
+- **Native 16:9 HTML Presentations & Stdlib PPTX Converter (`--scaffold-slides`, `--convert-pptx`, `--lint-slides`):** Generates fixed `1920x1080` (`16:9`) zero-dependency decks with View Transitions, `G`/`F`/`S`/keyboard navigation, `@media print` PDF export, Python stdlib `.pptx` parsing, and 60–80 word cognitive-density linting.
 - **On-Demand Deep Reference Guides (`--guide`):** Loads specific chapters from `references/` only when needed, minimizing context token consumption.
 - **24-Hour Self-Update Gate:** Includes [`scripts/check_update.py`](scripts/check_update.py) for remote version checks with local caching and offline fallback.
 
@@ -66,7 +67,12 @@ python3 skills/artisan-web-design/scripts/design_engine.py --init-contracts --ta
 # 3. Audit source code for AI slop & legacy patterns
 python3 skills/artisan-web-design/scripts/design_engine.py --lint --target ./src
 
-# 4. Load a specific reference guide on demand
+# 4. Scaffold, convert (.pptx) & audit native 16:9 (1920x1080) HTML presentations
+python3 skills/artisan-web-design/scripts/design_engine.py --root . --scaffold-slides --title "Architecture Deck" --output slides.html
+python3 skills/artisan-web-design/scripts/design_engine.py --root . --convert-pptx deck.pptx --output slides.html
+python3 skills/artisan-web-design/scripts/design_engine.py --root . --lint-slides slides.html
+
+# 5. Load a specific reference guide on demand
 python3 skills/artisan-web-design/scripts/design_engine.py --guide --mode modern-web-platform
 ```
 

@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.16.0",
+    "version": "2.17.0",
     "language": "es"
   },
   "categories": [
@@ -64,13 +64,13 @@
     {
       "id": "artisan-web-design",
       "name": "Artisan Web Design",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "diseno",
       "status": "active",
       "path": "skills/artisan-web-design",
-      "description": "Super-skill unificada de diseño web anti-AI-slop, dirección de arte, cortafuegos de las 19 señales anti-IA, contratos DESIGN.md/PRODUCT.md e ingeniería con APIs nativas modernas (OKLCH, light-dark, @container, subgrid, Anchor Positioning, Popover, <dialog>, View Transitions, Scroll-Driven Animations) con auditoría determinista.",
+      "description": "Super-skill unificada de diseño web anti-AI-slop, dirección de arte, 18 arquetipos curados, APIs nativas modernas (OKLCH, light-dark, @container, subgrid, Popover, <dialog>, View Transitions), presentaciones HTML5 nativas 16:9 (1920x1080) sin dependencias (--scaffold-slides), conversor .pptx stdlib (--convert-pptx) y auditoría --lint / --lint-slides.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["web-design", "art-direction", "anti-slop", "modern-web", "oklch", "a11y"],
+      "tags": ["web-design", "art-direction", "anti-slop", "modern-web", "oklch", "a11y", "html-slides", "pptx-converter"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor"]
     },
     {

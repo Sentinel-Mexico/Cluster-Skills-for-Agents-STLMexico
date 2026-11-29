@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """
-Sentinel Mexico · Artisan Web Design Engine (Deterministic CLI)
+Sentinel Mexico · Artisan Web Design Engine (Deterministic CLI · v1.1.0)
 Unifies Art Direction (--deal), Contracts (--init-contracts),
 Unified Sloplint + 19-Signals + Modern Web Scanner (--lint),
-and Modern Web Platform Guides (--guide).
-Zero external dependencies (Python 3 standard library only).
+Modern Web Platform Guides (--guide), and Zero-Dependency Native
+16:9 (1920x1080) HTML Slide Decks + PPTX Converter (--scaffold-slides, --convert-pptx, --lint-slides).
+Zero external dependencies (Python 3.10+ standard library only).
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html as html_lib
 import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_DIR = SCRIPT_DIR.parent
@@ -811,9 +815,594 @@ def cmd_guide(args: argparse.Namespace) -> None:
     )
 
 
+SLIDE_MAX_WORDS_RECOMMENDED = 80
+SLIDE_HARD_WORDS_LIMIT = 115
+
+
+def extract_pptx_slides_stdlib(pptx_path: Path, media_out_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """
+    Zero-dependency PowerPoint (.pptx) parser using Python's built-in `zipfile` and `xml.etree.ElementTree`.
+    Extracts slide titles, bullet paragraphs, speaker notes, and embedded media images.
+    """
+    if not pptx_path.exists() or not zipfile.is_zipfile(pptx_path):
+        return {"status": "error", "detail": f"Invalid or missing .pptx archive: {pptx_path}"}
+
+    slides_data: List[Dict[str, Any]] = []
+    extracted_media: List[str] = []
+
+    with zipfile.ZipFile(pptx_path, "r") as zf:
+        namelist = zf.namelist()
+
+        if media_out_dir:
+            media_files = [n for n in namelist if n.startswith("ppt/media/") and not n.endswith("/") and Path(n).name]
+            if media_files:
+                media_out_dir.mkdir(parents=True, exist_ok=True)
+                for mf in media_files:
+                    fname = Path(mf).name
+                    dest = media_out_dir / fname
+                    dest.write_bytes(zf.read(mf))
+                    extracted_media.append(fname)
+
+        slide_entries = sorted(
+            [n for n in namelist if re.match(r"^ppt/slides/slide\d+\.xml$", n)],
+            key=lambda x: int(re.search(r"slide(\d+)\.xml$", x).group(1))
+        )
+
+        for idx, slide_xml_name in enumerate(slide_entries, start=1):
+            raw_xml = zf.read(slide_xml_name)
+            root_el = ET.fromstring(raw_xml)
+
+            paragraphs: List[str] = []
+            for p_el in root_el.iter():
+                if p_el.tag.endswith("}p"):
+                    runs = [
+                        t_el.text.strip()
+                        for t_el in p_el.iter()
+                        if t_el.tag.endswith("}t") and t_el.text and t_el.text.strip()
+                    ]
+                    if runs:
+                        line_str = " ".join(runs).strip()
+                        if line_str and (not paragraphs or paragraphs[-1] != line_str):
+                            paragraphs.append(line_str)
+
+            title = paragraphs[0] if paragraphs else f"Slide {idx}"
+            bullets = paragraphs[1:] if len(paragraphs) > 1 else []
+
+            notes_xml_name = f"ppt/notesSlides/notesSlide{idx}.xml"
+            speaker_notes: List[str] = []
+            if notes_xml_name in namelist:
+                try:
+                    n_root = ET.fromstring(zf.read(notes_xml_name))
+                    for p_el in n_root.iter():
+                        if p_el.tag.endswith("}p"):
+                            n_runs = [
+                                t_el.text.strip()
+                                for t_el in p_el.iter()
+                                if t_el.tag.endswith("}t") and t_el.text and t_el.text.strip()
+                            ]
+                            if n_runs:
+                                n_line = " ".join(n_runs).strip()
+                                if not n_line.isdigit():
+                                    speaker_notes.append(n_line)
+                except Exception:
+                    pass
+
+            slides_data.append({
+                "index": idx,
+                "title": title,
+                "bullets": bullets,
+                "speaker_notes": " ".join(speaker_notes),
+                "word_count": sum(len(p.split()) for p in paragraphs)
+            })
+
+    return {
+        "status": "extracted",
+        "source_pptx": pptx_path.name,
+        "slides_count": len(slides_data),
+        "extracted_media": extracted_media,
+        "slides": slides_data
+    }
+
+
+def render_native_16x9_slides_html(
+    deck_title: str,
+    slides: List[Dict[str, Any]],
+    archetype: str = "swiss-editorial-dark"
+) -> str:
+    """
+    Compiles a zero-dependency, native HTML5 16:9 (1920x1080) presentation with:
+    - Exact 1920x1080 virtual canvas scaled proportionally via window resize
+    - Native View Transitions API (`document.startViewTransition`)
+    - Keyboard controls (Arrows/Space, 'G' grid overview, 'F' fullscreen, 'S' speaker notes)
+    - Pixel-accurate @media print (1920px x 1080px PDF export)
+    """
+    escaped_title = html_lib.escape(deck_title)
+    slide_sections: List[str] = []
+
+    for s in slides:
+        idx = s.get("index", 1)
+        stitle = html_lib.escape(str(s.get("title", f"Slide {idx}")))
+        bullets = s.get("bullets", [])
+        notes = html_lib.escape(str(s.get("speaker_notes", "")))
+        kicker = html_lib.escape(str(s.get("kicker", f"SECTION {idx:02d}")))
+
+        bullets_html = ""
+        if bullets:
+            items = "\n".join(f"            <li>{html_lib.escape(str(b))}</li>" for b in bullets[:6])
+            bullets_html = f"          <ul class=\"slide-list\">\n{items}\n          </ul>"
+
+        active_cls = " is-active" if idx == 1 else ""
+        slide_sections.append(
+            f'''      <section class="slide{active_cls}" data-slide="{idx}" data-notes="{notes}" aria-label="Slide {idx}">
+        <header class="slide-meta">
+          <span class="slide-kicker">{kicker}</span>
+          <span class="slide-index">{idx:02d} / {len(slides):02d}</span>
+        </header>
+        <div class="slide-body">
+          <h1 class="slide-title">{stitle}</h1>
+{bullets_html}
+        </div>
+        <footer class="slide-footer">
+          <span>{escaped_title}</span>
+          <span>1920×1080 · 16:9 Native Stage</span>
+        </footer>
+      </section>'''
+        )
+
+    slides_joined = "\n\n".join(slide_sections)
+    return f'''<!DOCTYPE html>
+<html lang="en" data-archetype="{html_lib.escape(archetype)}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{escaped_title}</title>
+  <style>
+    /* ==========================================================================
+       SENTINEL MEXICO — ZERO-DEPENDENCY NATIVE 16:9 (1920x1080) SLIDE ENGINE
+       Governed by artisan-web-design v1.1.0 & theme-style-governor v2.1.0
+       ========================================================================== */
+    :root {{
+      --slide-width: 1920px;
+      --slide-height: 1080px;
+      --slide-scale: 1;
+      --surface-stage: oklch(0.13 0.01 255);
+      --surface-slide: oklch(0.16 0.012 255);
+      --text-primary: oklch(0.96 0.005 255);
+      --text-muted: oklch(0.70 0.015 255);
+      --accent-primary: oklch(0.72 0.16 250);
+      --border-hairline: oklch(0.28 0.015 255);
+      --font-display: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "Fira Code", monospace;
+      --easing-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }}
+
+    @media (prefers-color-scheme: light) {{
+      :root {{
+        --surface-stage: oklch(0.93 0.006 255);
+        --surface-slide: oklch(0.985 0.003 255);
+        --text-primary: oklch(0.16 0.012 255);
+        --text-muted: oklch(0.46 0.015 255);
+        --accent-primary: oklch(0.52 0.18 250);
+        --border-hairline: oklch(0.86 0.01 255);
+      }}
+    }}
+
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+
+    html, body {{
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--surface-stage);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      -webkit-font-smoothing: antialiased;
+    }}
+
+    .deck-viewport {{
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }}
+
+    .deck-stage {{
+      position: relative;
+      width: var(--slide-width);
+      height: var(--slide-height);
+      aspect-ratio: 16 / 9;
+      transform: scale(var(--slide-scale));
+      transform-origin: center center;
+      backface-visibility: hidden;
+    }}
+
+    .slide {{
+      position: absolute;
+      inset: 0;
+      width: var(--slide-width);
+      height: var(--slide-height);
+      padding: 96px 128px;
+      background: var(--surface-slide);
+      border: 1px solid var(--border-hairline);
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      contain: layout paint;
+    }}
+
+    .slide.is-active {{
+      display: flex;
+    }}
+
+    .slide-meta, .slide-footer {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }}
+
+    .slide-kicker {{
+      color: var(--accent-primary);
+      font-weight: 600;
+    }}
+
+    .slide-body {{
+      max-width: 1480px;
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }}
+
+    .slide-title {{
+      font-size: clamp(56px, 4.5vw, 92px);
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+      font-weight: 700;
+    }}
+
+    .slide-list {{
+      list-style: none;
+      display: grid;
+      gap: 24px;
+      font-size: 36px;
+      line-height: 1.38;
+      color: var(--text-muted);
+    }}
+
+    .slide-list li {{
+      padding-left: 36px;
+      position: relative;
+      text-wrap: pretty;
+    }}
+
+    .slide-list li::before {{
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.55em;
+      width: 12px;
+      height: 12px;
+      background: var(--accent-primary);
+    }}
+
+    /* Overview Grid Mode (Press 'G') */
+    body.is-overview .deck-viewport {{
+      overflow-y: auto;
+      display: block;
+      padding: 48px;
+    }}
+    body.is-overview .deck-stage {{
+      width: 100%;
+      height: auto;
+      transform: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+      gap: 32px;
+    }}
+    body.is-overview .slide {{
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      padding: 32px;
+      cursor: pointer;
+    }}
+    body.is-overview .slide-title {{ font-size: 24px; }}
+    body.is-overview .slide-list {{ font-size: 14px; gap: 8px; }}
+
+    /* Speaker Notes Drawer (Press 'S') */
+    .notes-drawer {{
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 820px;
+      width: calc(100% - 32px);
+      padding: 16px 24px;
+      background: var(--surface-slide);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-muted);
+      display: none;
+      z-index: 50;
+    }}
+    body.show-notes .notes-drawer {{ display: block; }}
+
+    /* Native Print / PDF Export Parity */
+    @media print {{
+      @page {{ size: 1920px 1080px; margin: 0; }}
+      html, body, .deck-viewport {{
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+      }}
+      .deck-stage {{
+        transform: none !important;
+        width: 1920px;
+        height: auto;
+      }}
+      .slide {{
+        position: relative !important;
+        display: flex !important;
+        page-break-after: always;
+        break-after: page;
+      }}
+      .notes-drawer {{ display: none !important; }}
+    }}
+  </style>
+</head>
+<body>
+  <main class="deck-viewport">
+    <div class="deck-stage" id="deck-stage">
+{slides_joined}
+    </div>
+  </main>
+  <aside class="notes-drawer" id="notes-drawer" aria-live="polite"></aside>
+
+  <script>
+    (() => {{
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const notesDrawer = document.getElementById("notes-drawer");
+      let currentIndex = 0;
+
+      function updateStageScale() {{
+        const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+        document.documentElement.style.setProperty("--slide-scale", scale.toFixed(4));
+      }}
+
+      function goToSlide(nextIdx) {{
+        if (nextIdx < 0 || nextIdx >= slides.length) return;
+        const applyChange = () => {{
+          slides[currentIndex].classList.remove("is-active");
+          currentIndex = nextIdx;
+          slides[currentIndex].classList.add("is-active");
+          const notes = slides[currentIndex].getAttribute("data-notes") || "No speaker notes for this slide.";
+          notesDrawer.textContent = `[NOTES ${{currentIndex + 1}}/${{slides.length}}] ${{notes}}`;
+          history.replaceState(null, "", `#slide-${{currentIndex + 1}}`);
+        }};
+        if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {{
+          document.startViewTransition(applyChange);
+        }} else {{
+          applyChange();
+        }}
+      }}
+
+      window.addEventListener("resize", updateStageScale);
+      updateStageScale();
+
+      window.addEventListener("keydown", (e) => {{
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {{
+          e.preventDefault();
+          goToSlide(currentIndex + 1);
+        }} else if (e.key === "ArrowLeft" || e.key === "PageUp") {{
+          e.preventDefault();
+          goToSlide(currentIndex - 1);
+        }} else if (e.key.toLowerCase() === "g") {{
+          document.body.classList.toggle("is-overview");
+        }} else if (e.key.toLowerCase() === "s") {{
+          document.body.classList.toggle("show-notes");
+        }} else if (e.key.toLowerCase() === "f") {{
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        }}
+      }});
+
+      slides.forEach((sl, idx) => {{
+        sl.addEventListener("click", () => {{
+          if (document.body.classList.contains("is-overview")) {{
+            document.body.classList.remove("is-overview");
+            goToSlide(idx);
+          }}
+        }});
+      }});
+    }})();
+  </script>
+</body>
+</html>
+'''
+
+
+def lint_html_slide_deck(slide_file: Path) -> Tuple[Dict[str, Any], int]:
+    """
+    Audits an HTML presentation against frontend-slides & artisan-web-design invariants:
+    1. Fixed 16:9 (1920x1080) virtual stage specification.
+    2. Zero external JS framework dependencies (no CDN reveal.js, swiper, bootstrap, tailwind CDN).
+    3. Print-to-PDF `@media print` support.
+    4. Cognitive word-density ceiling per `<section class="slide">` (<= 80 words recommended).
+    """
+    if not slide_file.exists():
+        return {"status": "error", "detail": f"File not found: {slide_file}"}, 1
+
+    content = slide_file.read_text(encoding="utf-8", errors="replace")
+    findings: List[Dict[str, Any]] = []
+
+    if "1920px" not in content or "1080px" not in content:
+        findings.append({
+            "rule": "SLIDE_STAGE_NOT_1920X1080",
+            "severity": "HIGH",
+            "detail": "Presentation does not declare the canonical 1920px x 1080px (16:9) fixed stage dimensions."
+        })
+
+    if re.search(r"<script[^>]+src=['\"]https?://", content, re.IGNORECASE):
+        findings.append({
+            "rule": "SLIDE_EXTERNAL_SCRIPT_DEPENDENCY",
+            "severity": "HIGH",
+            "detail": "External `<script src=\"http...\">` detected. Native HTML slides must have zero runtime dependencies."
+        })
+
+    if "@media print" not in content:
+        findings.append({
+            "rule": "SLIDE_MISSING_PRINT_PDF_RULES",
+            "severity": "MEDIUM",
+            "detail": "Deck lacks `@media print` / `@page` rules for deterministic 16:9 PDF export."
+        })
+
+    slide_blocks = re.findall(r"<section\b[^>]*class=['\"][^'\"]*\bslide\b[^'\"]*['\"][^>]*>(.*?)</section>", content, re.DOTALL | re.IGNORECASE)
+    per_slide_counts: List[Dict[str, Any]] = []
+
+    for idx, block in enumerate(slide_blocks, start=1):
+        plain = re.sub(r"<[^>]+>", " ", block)
+        words = [w for w in plain.split() if w.strip()]
+        w_count = len(words)
+        per_slide_counts.append({"slide": idx, "word_count": w_count})
+        if w_count > SLIDE_HARD_WORDS_LIMIT:
+            findings.append({
+                "rule": "SLIDE_COGNITIVE_OVERLOAD",
+                "severity": "HIGH",
+                "slide": idx,
+                "detail": f"Slide {idx} contains {w_count} words (ceiling is {SLIDE_MAX_WORDS_RECOMMENDED} words). Split into multiple visual slides."
+            })
+        elif w_count > SLIDE_MAX_WORDS_RECOMMENDED:
+            findings.append({
+                "rule": "SLIDE_WORD_DENSITY_WARNING",
+                "severity": "LOW",
+                "slide": idx,
+                "detail": f"Slide {idx} contains {w_count} words (recommended <= {SLIDE_MAX_WORDS_RECOMMENDED} words)."
+            })
+
+    crit_high = [f for f in findings if f.get("severity") in {"CRITICAL", "HIGH"}]
+    verdict = "PASSED" if not crit_high else "SLIDE_LINT_FAILED"
+    return {
+        "verdict": verdict,
+        "file": str(slide_file),
+        "slides_count": len(slide_blocks),
+        "per_slide_word_counts": per_slide_counts,
+        "findings_count": len(findings),
+        "findings": findings
+    }, (0 if not crit_high else 1)
+
+
+def cmd_scaffold_slides(args: argparse.Namespace) -> None:
+    root = Path(args.project_dir).resolve()
+    out_path = (root / args.output).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    archetype = args.archetype or "swiss-editorial-dark"
+
+    starter_slides: List[Dict[str, Any]] = [
+        {
+            "index": 1,
+            "kicker": "OVERVIEW",
+            "title": args.title,
+            "bullets": [
+                "Fixed 1920x1080 native stage scaled cleanly across every viewport.",
+                "Zero external frameworks, CDNs, or JavaScript runtime dependencies."
+            ],
+            "speaker_notes": "Introduce the core architecture thesis and zero-dependency native approach."
+        },
+        {
+            "index": 2,
+            "kicker": "VISUAL CRAFT",
+            "title": "Curated Archetype Tokens & View Transitions",
+            "bullets": [
+                "OKLCH perceptual palette with OS-adaptive light and dark parity.",
+                "Smooth native transitions via document.startViewTransition()."
+            ],
+            "speaker_notes": "Highlight palette contrast, typographic hierarchy, and compositor safety."
+        },
+        {
+            "index": 3,
+            "kicker": "ERGONOMICS",
+            "title": "Keyboard Navigation, Overview Grid & Print Parity",
+            "bullets": [
+                "Navigate with Arrows or Space; toggle Grid (G), Notes (S), and Fullscreen (F).",
+                "Pixel-accurate 1920x1080 PDF export with native @media print rules."
+            ],
+            "speaker_notes": "Demonstrate live shortcuts and deterministic browser PDF printing."
+        },
+    ]
+
+    html_doc = render_native_16x9_slides_html(args.title, starter_slides, archetype=archetype)
+    out_path.write_text(html_doc, encoding="utf-8")
+    emit_json(
+        {
+            "status": "scaffolded",
+            "output": out_path.relative_to(root).as_posix() if out_path.is_relative_to(root) else str(out_path),
+            "title": args.title,
+            "archetype": archetype,
+            "slides_count": len(starter_slides),
+            "stage": "1920x1080",
+        },
+        pretty=args.pretty,
+    )
+
+
+def cmd_convert_pptx(args: argparse.Namespace) -> None:
+    root = Path(args.project_dir).resolve()
+    pptx_raw = Path(args.convert_pptx)
+    pptx_path = pptx_raw if pptx_raw.is_absolute() else (root / pptx_raw).resolve()
+    out_path = (root / args.output).resolve()
+    media_dir = out_path.parent / f"{out_path.stem}-media"
+
+    extracted = extract_pptx_slides_stdlib(pptx_path, media_out_dir=media_dir)
+    if extracted.get("status") != "extracted":
+        emit_json(extracted, pretty=args.pretty, exit_code=1)
+        return
+
+    slides = extracted.get("slides", [])
+    deck_title = args.title if args.title != "Sentinel Presentation Deck" else (
+        slides[0]["title"] if slides else pptx_path.stem
+    )
+    archetype = args.archetype or "swiss-editorial-dark"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        render_native_16x9_slides_html(deck_title, slides, archetype=archetype),
+        encoding="utf-8",
+    )
+    emit_json(
+        {
+            "status": "converted",
+            "source_pptx": str(pptx_path),
+            "output": out_path.relative_to(root).as_posix() if out_path.is_relative_to(root) else str(out_path),
+            "deck_title": deck_title,
+            "archetype": archetype,
+            "slides_count": len(slides),
+            "extracted_media": extracted.get("extracted_media", []),
+        },
+        pretty=args.pretty,
+    )
+
+
+def cmd_lint_slides(args: argparse.Namespace) -> None:
+    root = Path(args.project_dir).resolve()
+    raw_target = Path(args.lint_slides)
+    slide_file = raw_target if raw_target.is_absolute() else (root / raw_target).resolve()
+    payload, code = lint_html_slide_deck(slide_file)
+    emit_json(payload, pretty=args.pretty, exit_code=code)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Artisan Web Design Engine · Sentinel Mexico"
+        description="Artisan Web Design Engine v1.1.0 · Sentinel Mexico"
     )
     parser.add_argument("--pretty", action="store_true", help="Imprime JSON indentado.")
 
@@ -822,14 +1411,19 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--init-contracts", action="store_true", help="Genera DESIGN.md y PRODUCT.md.")
     mode.add_argument("--lint", action="store_true", help="Ejecuta Sloplint + 19 Señales + Modern Web Scanner.")
     mode.add_argument("--guide", metavar="TEMA", help="Devuelve patrón moderno de references/modern-web-platform.md.")
+    mode.add_argument("--scaffold-slides", action="store_true", help="Generate a zero-dependency native 16:9 (1920x1080) HTML presentation.")
+    mode.add_argument("--convert-pptx", metavar="PPTX_PATH", help="Convert a PowerPoint (.pptx) file into a native 16:9 HTML presentation using Python stdlib.")
+    mode.add_argument("--lint-slides", metavar="HTML_PATH", help="Audit an HTML slide deck for 1920x1080 stage rules, cognitive word density, and zero external dependencies.")
 
     parser.add_argument("--kind", choices=VALID_KINDS, help="Giro del negocio.")
     parser.add_argument("--mode", choices=("proposals", "auto"), default="proposals", help="Modo de sorteo.")
-    parser.add_argument("--archetype", help="ID de arquetipo para --init-contracts.")
+    parser.add_argument("--archetype", help="ID de arquetipo para --init-contracts o slides.")
     parser.add_argument("--primary-action", help="CTA primario para --init-contracts.")
     parser.add_argument("--project-name", help="Nombre del proyecto para contratos.")
-    parser.add_argument("--project-dir", default=".", help="Directorio raíz del proyecto.")
+    parser.add_argument("--project-dir", "--root", dest="project_dir", default=".", help="Directorio raíz del proyecto.")
     parser.add_argument("--target", help="Archivo o directorio objetivo para --lint.")
+    parser.add_argument("--title", default="Sentinel Presentation Deck", help="Título de la presentación HTML5.")
+    parser.add_argument("--output", default="slides.html", help="Ruta de salida para --scaffold-slides / --convert-pptx.")
 
     return parser
 
@@ -852,6 +1446,12 @@ def main() -> None:
         cmd_lint(args)
     elif args.guide:
         cmd_guide(args)
+    elif args.scaffold_slides:
+        cmd_scaffold_slides(args)
+    elif args.convert_pptx:
+        cmd_convert_pptx(args)
+    elif args.lint_slides:
+        cmd_lint_slides(args)
 
 
 if __name__ == "__main__":

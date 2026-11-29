@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.17.0] - 2026-11-29
+
+### Agregado
+- **`artisan-web-design` (`1.0.0` → `1.1.0`)**: Absorción determinista de **`frontend-slides`** dentro de `design_engine.py` (100% Python 3.10+ stdlib, cero dependencias externas):
+  - **Presentaciones HTML5 Nativas 16:9 (`--scaffold-slides`) y Conversor PowerPoint `.pptx` (`--convert-pptx`)**: Escenario fijo `1920x1080` con escalado proporcional (`--slide-scale`), paleta perceptual `oklch()` claro/oscuro, `document.startViewTransition()`, atajos de teclado (`Arrows`/`Space`, `G` vista cuadrícula, `F` pantalla completa, `S` notas del presentador), exportación PDF (`@media print` `1920px 1080px`) y extracción de diapositivas/notas/medios desde `.pptx` vía `zipfile` + `xml.etree.ElementTree`.
+  - **Auditoría Cognitiva de Slides (`--lint-slides`)**: Verifica el escenario `1920x1080`, ausencia de scripts CDN externos, reglas `@media print` y límite de densidad cognitiva (`<= 80` palabras recomendadas, techo duro `115` palabras por slide).
+
+### Cambiado
+- **Especificación y documentación bilingüe de `artisan-web-design`**: Añadido Stage 7 (`frontend-slides` Mode) en `SKILL.md`, `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, alias `--root` en `design_engine.py`, así como `catalog.json`, `skills/artisan-web-design/README.md`, `skills/artisan-web-design/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.16.0` → `2.17.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.16.0] - 2026-11-29
 
 ### Agregado
