@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 API, MCP & CLI Architect — Hexagonal Transport Scaffolder & 21-Rule Protocol Security Auditor
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
 
 Enforces symmetric security and structural robustness across:
   1. HTTP/REST APIs (7 deterministic rules)
   2. Model Context Protocol (MCP) Servers & .mcp.json manifests (8 deterministic rules)
   3. Agent-Native POSIX CLIs (6 deterministic rules)
+  4. External Documentation Reach (/llms.txt & .md mirror routing + Prompt-Injection Sanitizer)
+  5. Missing MCP Client Capability Discovery & Hardened .mcp.json Guidance
 
 Consumes `.agent/backend-ledger.json` and produces `.agent/interface-ledger.json`.
 Zero external dependencies (Python 3.10+ standard library only).
@@ -15,14 +17,19 @@ Zero external dependencies (Python 3.10+ standard library only).
 import argparse
 import ast
 import hashlib
+import ipaddress
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 EXCLUDED_DIRS: Set[str] = {
     ".git", "node_modules", "dist", "build", "out", "coverage", ".next",
@@ -1393,6 +1400,389 @@ def generate_hexagonal_suite(root: Path, lang: str, name: str, output_dir_rel: s
     }
 
 
+# ============================================================================
+# AGENT-REACH INTEGRATION: DOC ROUTER, SANITIZER & MISSING MCP DISCOVERY
+# ============================================================================
+MAX_DOC_REACH_BYTES = 524_288  # 512 KB ceiling
+
+SAFE_MCP_ARCHETYPES: Dict[str, Dict[str, Any]] = {
+    "browser-automation": {
+        "match_keywords": ("playwright", "browser", "puppeteer", "selenium", "chrome", "webkit"),
+        "server_key": "playwright",
+        "purpose": "Headless browser inspection, DOM screenshots, and end-to-end UI automation.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "playwright": {
+                    "command": "npx",
+                    "args": ["-y", "@playwright/mcp@0.0.28"],
+                    "env": {
+                        "PLAYWRIGHT_HEADLESS": "1"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Ensure Node.js 20+ is installed in your environment.",
+            "Merge the `playwright` block into `.mcp.json` at project root.",
+            "Verify with `interface_engine.py --root . --audit-mcp` (pinned version, zero shell wrappers)."
+        ]
+    },
+    "live-docs": {
+        "match_keywords": ("context7", "docs", "documentation", "fetch", "llms", "ref"),
+        "server_key": "context7",
+        "purpose": "Up-to-date library documentation lookup and markdown/llms.txt retrieval.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "context7": {
+                    "command": "npx",
+                    "args": ["-y", "@upstash/context7-mcp@1.0.14"],
+                    "env": {
+                        "CONTEXT7_API_KEY": "${CONTEXT7_API_KEY}"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Set `CONTEXT7_API_KEY` in `.env` (optional for public tier; never commit plaintext keys).",
+            "Merge the `context7` block into `.mcp.json` using pinned `@upstash/context7-mcp@1.0.14`.",
+            "For plain Markdown / `/llms.txt` portals (including `docs.bysentinel.dev`), prefer `--reach-doc <url>` first."
+        ]
+    },
+    "web-research": {
+        "match_keywords": ("fetch", "tavily", "brave", "exa", "search", "web"),
+        "server_key": "brave-search",
+        "purpose": "External web search and source grounding without raw HTML bloat.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "brave-search": {
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-brave-search@0.6.2"],
+                    "env": {
+                        "BRAVE_API_KEY": "${BRAVE_API_KEY}"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Export `BRAVE_API_KEY` inside your shell or `.env` (keep `${BRAVE_API_KEY}` reference in `.mcp.json`).",
+            "Merge the `brave-search` block into `.mcp.json`.",
+            "Always pass retrieved URLs through `--reach-doc` before reading full pages."
+        ]
+    },
+    "database": {
+        "match_keywords": ("postgres", "postgresql", "sqlite", "mysql", "supabase", "db", "sql", "prisma"),
+        "server_key": "postgres",
+        "purpose": "Read-only schema inspection and parameterized database diagnostics.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "postgres": {
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-postgres@0.6.2"],
+                    "env": {
+                        "DATABASE_URL": "${DATABASE_URL}"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Set `DATABASE_URL` in `.env` using a read-only least-privilege database role.",
+            "Merge the `postgres` block into `.mcp.json` (never inline credentials).",
+            "Pair with `db-migration-governor --audit` before applying schema changes."
+        ]
+    },
+    "repository": {
+        "match_keywords": ("github", "gitlab", "git", "repo", "issues", "pull-request", "pr"),
+        "server_key": "github",
+        "purpose": "Repository issues, PR reviews, and commit status integration.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "github": {
+                    "command": "npx",
+                    "args": ["-y", "@modelcontextprotocol/server-github@2025.4.8"],
+                    "env": {
+                        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Provide `GITHUB_PERSONAL_ACCESS_TOKEN` via environment interpolation `${GITHUB_PERSONAL_ACCESS_TOKEN}`.",
+            "Merge the `github` block into `.mcp.json` with pinned package version.",
+            "Audit `.mcp.json` with `--audit-mcp` to confirm zero plaintext tokens."
+        ]
+    },
+    "observability": {
+        "match_keywords": ("sentry", "datadog", "otel", "grafana", "logs", "metrics", "observability"),
+        "server_key": "sentry",
+        "purpose": "Production error traces, latency telemetry, and incident diagnostics.",
+        "recommended_mcp_config": {
+            "mcpServers": {
+                "sentry": {
+                    "command": "npx",
+                    "args": ["-y", "@sentry/mcp-server@0.12.0"],
+                    "env": {
+                        "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}"
+                    }
+                }
+            }
+        },
+        "setup_steps": [
+            "Provide a scoped read-only `SENTRY_AUTH_TOKEN` via environment interpolation.",
+            "Merge the `sentry` block into `.mcp.json`.",
+            "Run `--audit-mcp` to verify supply-chain pinning and secret safety."
+        ]
+    }
+}
+
+
+def _assert_safe_public_url(raw_url: str) -> str:
+    """Blocks non-HTTP(S), localhost, metadata endpoints (169.254.169.254), and RFC1918/private IPs."""
+    parsed = urlparse(raw_url.strip())
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise ValueError(f"Unsupported or invalid URL scheme: {raw_url}")
+    host = parsed.hostname.lower().rstrip(".")
+    blocked_hosts = {"localhost", "metadata.google.internal", "metadata", "internal"}
+    if host in blocked_hosts or host.endswith(".local") or host.endswith(".internal"):
+        raise PermissionError(f"SSRF blocked: private/local hostname `{host}` is forbidden.")
+
+    def _check_ip(ip_str: str) -> None:
+        ip = ipaddress.ip_address(ip_str)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise PermissionError(f"SSRF blocked: non-public IP `{ip}` is forbidden.")
+
+    try:
+        _check_ip(host)
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, None)
+            for info in infos:
+                addr = info[4][0]
+                if "%" in addr:
+                    addr = addr.split("%", 1)[0]
+                _check_ip(addr)
+        except PermissionError:
+            raise
+        except OSError:
+            # DNS resolution may be unavailable in offline sandboxes; literal/private checks still ran.
+            pass
+
+    return raw_url.strip()
+
+
+def _build_doc_candidates(raw_url: str) -> List[str]:
+    """Builds ordered documentation candidates prioritizing `.md` mirrors and `/llms.txt`."""
+    parsed = urlparse(raw_url.strip())
+    path = parsed.path or "/"
+    clean_base = urlunparse((parsed.scheme, parsed.netloc, path.rstrip("/") or "/", "", parsed.query, ""))
+    lower_path = path.lower()
+
+    if lower_path.endswith((".md", ".txt", ".json")):
+        return [clean_base]
+
+    candidates: List[str] = []
+    if path.rstrip("/") not in ("", "/"):
+        candidates.append(urlunparse((parsed.scheme, parsed.netloc, path.rstrip("/") + ".md", "", "", "")))
+    candidates.append(urlunparse((parsed.scheme, parsed.netloc, "/llms.txt", "", "", "")))
+    candidates.append(clean_base)
+
+    seen: Set[str] = set()
+    ordered: List[str] = []
+    for c in candidates:
+        if c not in seen:
+            seen.add(c)
+            ordered.append(c)
+    return ordered
+
+
+def _attach_abct_if_applicable(candidate_url: str, abct_token: Optional[str]) -> str:
+    """Attaches ABCT token query param strictly on `docs.bysentinel.dev` requests (never logged)."""
+    if not abct_token:
+        return candidate_url
+    parsed = urlparse(candidate_url)
+    if (parsed.hostname or "").lower() != "docs.bysentinel.dev":
+        return candidate_url
+    q_pairs = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != "token"]
+    q_pairs.append(("token", abct_token))
+    return urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, urlencode(q_pairs), ""))
+
+
+def sanitize_external_document(raw_text: str) -> Tuple[str, int]:
+    """
+    Sanitizes downloaded external documentation against Indirect Prompt Injection,
+    invisible Unicode/RTL smuggling, script/style payloads, and hidden HTML comments.
+    """
+    injections_count = 0
+
+    poison_re = TOOL_POISONING_PATTERNS[0][1]
+    poison_matches = list(poison_re.finditer(raw_text))
+    if poison_matches:
+        injections_count += len(poison_matches)
+        raw_text = poison_re.sub("[REDACTED_PROMPT_INJECTION_VECTOR]", raw_text)
+
+    unicode_re = TOOL_POISONING_PATTERNS[1][1]
+    unicode_matches = list(unicode_re.finditer(raw_text))
+    if unicode_matches:
+        injections_count += len(unicode_matches)
+        raw_text = unicode_re.sub("", raw_text)
+
+    # Strip active HTML vectors and remaining hidden HTML comments
+    cleaned = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", raw_text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<style\b[^>]*>[\s\S]*?</style>", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<!--[\s\S]*?-->", "", cleaned)
+
+    if re.search(r"<(?:!DOCTYPE|html|head|body|div|p|h[1-6]|section|article|main)\b", cleaned, re.IGNORECASE):
+        cleaned = re.sub(r"</(?:p|div|li|tr|h[1-6]|section|article|pre|blockquote)>", "\n", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"<br\s*/?>", "\n", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"<[^>]+>", "", cleaned)
+
+    normalized_lines = [line.rstrip() for line in cleaned.splitlines()]
+    compact = re.sub(r"\n{3,}", "\n\n", "\n".join(normalized_lines)).strip() + "\n"
+    return compact, injections_count
+
+
+def reach_external_documentation(
+    root: Path,
+    raw_url: str,
+    abct_token: Optional[str] = None,
+    timeout_sec: int = 10
+) -> Dict[str, Any]:
+    """
+    Routes external documentation queries via `/llms.txt` or `.md` mirrors, enforces SSRF checks,
+    neutralizes Indirect Prompt Injection payloads, archives clean output in `.agent/recovery-vault/`,
+    and returns a compact digest (<200 tokens) without leaking credentials.
+    """
+    try:
+        safe_raw = _assert_safe_public_url(raw_url)
+    except (ValueError, PermissionError) as exc:
+        return {"status": "blocked_ssrf", "error": str(exc)}
+
+    effective_token = (abct_token or os.environ.get("SENTINEL_ABCT_TOKEN") or "").strip() or None
+    candidates = _build_doc_candidates(safe_raw)
+
+    resolved_public_url: Optional[str] = None
+    downloaded_text: Optional[str] = None
+    last_error = "No candidate documentation endpoint succeeded."
+
+    for candidate in candidates:
+        req_url = _attach_abct_if_applicable(candidate, effective_token)
+        req = urllib.request.Request(
+            req_url,
+            headers={
+                "User-Agent": "SentinelMexico-AgentReach/1.1",
+                "Accept": "text/markdown, text/plain, text/html;q=0.8"
+            }
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                status_code = getattr(resp, "status", 200)
+                final_host = (urlparse(resp.geturl()).hostname or "").lower()
+                if final_host in {"localhost", "127.0.0.1", "169.254.169.254"}:
+                    return {"status": "blocked_ssrf", "error": f"Redirect to forbidden host `{final_host}` blocked."}
+                raw_bytes = resp.read(MAX_DOC_REACH_BYTES)
+                text_body = raw_bytes.decode("utf-8", errors="replace").strip()
+                if 200 <= status_code < 300 and text_body:
+                    resolved_public_url = candidate
+                    downloaded_text = text_body
+                    break
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
+            # Redact token if it ever appears inside exception text
+            err_msg = str(exc)
+            if effective_token:
+                err_msg = err_msg.replace(effective_token, "[REDACTED]")
+            last_error = err_msg
+
+    if downloaded_text is None or resolved_public_url is None:
+        return {
+            "status": "reach_failed",
+            "requested_url": safe_raw,
+            "candidates_tried": candidates,
+            "error": last_error
+        }
+
+    sanitized_text, inj_count = sanitize_external_document(downloaded_text)
+    doc_hash = hashlib.sha256(sanitized_text.encode("utf-8")).hexdigest()[:12]
+    vault_dir = root / ".agent" / "recovery-vault"
+    vault_dir.mkdir(parents=True, exist_ok=True)
+    vault_file = vault_dir / f"reach-{doc_hash}.md"
+    vault_file.write_text(
+        f"<!-- source: {resolved_public_url} | fetched: {utc_now_iso()} | sanitized_injections: {inj_count} -->\n\n"
+        + sanitized_text,
+        encoding="utf-8"
+    )
+
+    headings = [
+        line.strip() for line in sanitized_text.splitlines()
+        if line.lstrip().startswith("#")
+    ][:15]
+    useful_lines = [line for line in sanitized_text.splitlines() if line.strip()][:35]
+    preview_digest = "\n".join(useful_lines)[:750]
+
+    return {
+        "status": "reach_ok",
+        "resolved_url": resolved_public_url,
+        "vault_path": vault_file.relative_to(root.resolve()).as_posix(),
+        "sanitized_injections_count": inj_count,
+        "headings_outline": headings,
+        "preview_digest": preview_digest
+    }
+
+
+def check_mcp_client_reach(root: Path, intent: str) -> Dict[str, Any]:
+    """
+    Inspects `.mcp.json` for a compatible MCP client matching `intent`.
+    If missing, returns step-by-step guidance + a pre-hardened `.mcp.json` archetype
+    satisfying all 8 Sentinel Mexico MCP security rules.
+    """
+    norm_intent = intent.strip().lower()
+    matched_category = "live-docs"
+
+    if norm_intent in SAFE_MCP_ARCHETYPES:
+        matched_category = norm_intent
+    else:
+        for cat, spec in SAFE_MCP_ARCHETYPES.items():
+            if any(kw in norm_intent for kw in spec["match_keywords"]):
+                matched_category = cat
+                break
+
+    archetype = SAFE_MCP_ARCHETYPES[matched_category]
+    manifest_file = next((root / name for name in (".mcp.json", "mcp.json") if (root / name).exists()), None)
+    configured_servers: Dict[str, Any] = {}
+    if manifest_file:
+        try:
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("mcpServers"), dict):
+                configured_servers = data["mcpServers"]
+        except Exception:
+            configured_servers = {}
+
+    matching_configured: List[str] = []
+    for srv_name, srv_cfg in configured_servers.items():
+        haystack = f"{srv_name} {json.dumps(srv_cfg)}".lower()
+        if srv_name.lower() == archetype["server_key"] or any(kw in haystack for kw in archetype["match_keywords"]):
+            matching_configured.append(srv_name)
+
+    if matching_configured:
+        return {
+            "reach_status": "MCP_CONFIGURED",
+            "intent": intent,
+            "matched_category": matched_category,
+            "manifest_path": manifest_file.relative_to(root.resolve()).as_posix() if manifest_file else ".mcp.json",
+            "configured_matching_servers": matching_configured,
+            "total_configured_servers": len(configured_servers)
+        }
+
+    return {
+        "reach_status": "MCP_MISSING_GUIDANCE_READY",
+        "intent": intent,
+        "matched_category": matched_category,
+        "purpose": archetype["purpose"],
+        "manifest_found": bool(manifest_file),
+        "total_configured_servers": len(configured_servers),
+        "recommended_mcp_config": archetype["recommended_mcp_config"],
+        "setup_steps": archetype["setup_steps"]
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="API, MCP & CLI Architect — Hexagonal Transport Scaffolder & 21-Rule Security Auditor"
@@ -1416,6 +1806,10 @@ def main() -> int:
     parser.add_argument("--name", type=str, default="sentinel-gateway", help="Service/suite name for scaffolding")
     parser.add_argument("--output", type=str, help="Relative output file path for --scaffold")
     parser.add_argument("--output-dir", type=str, default="src/interfaces", help="Relative directory for --scaffold-suite")
+    parser.add_argument("--reach-doc", type=str, help="Fetch & sanitize external docs via /llms.txt or .md mirror into recovery-vault")
+    parser.add_argument("--abct-token", type=str, help="Optional token for docs.bysentinel.dev (or set SENTINEL_ABCT_TOKEN)")
+    parser.add_argument("--check-mcp-reach", action="store_true", help="Check .mcp.json for capability gaps and emit hardened config")
+    parser.add_argument("--intent", type=str, default="", help="Required capability intent for --check-mcp-reach")
     parser.add_argument("--status", action="store_true", help="Display current .agent/interface-ledger.json gate and Risk Score")
     args = parser.parse_args()
 
@@ -1423,6 +1817,19 @@ def main() -> int:
     if not root.exists():
         print(json.dumps({"error": f"Root directory not found: {root}"}), file=sys.stderr)
         return 1
+
+    if args.reach_doc:
+        res = reach_external_documentation(root, args.reach_doc, abct_token=args.abct_token)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("status") == "reach_ok" else 1
+
+    if args.check_mcp_reach:
+        if not args.intent.strip():
+            print(json.dumps({"error": "--check-mcp-reach requires --intent <capability>"}), file=sys.stderr)
+            return 1
+        res = check_mcp_client_reach(root, args.intent)
+        print(json.dumps(res, indent=2))
+        return 0
 
     if args.status:
         ledger_path = root / ".agent" / "interface-ledger.json"

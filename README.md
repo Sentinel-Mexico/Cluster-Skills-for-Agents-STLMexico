@@ -1,6 +1,6 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.8.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.9.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -31,7 +31,7 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 
 | Skill | Category | Version | Purpose |
 | :--- | :--- | :--- | :--- |
-| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.0.0` | Hexagonal transport scaffolder and 21-rule security auditor (0–100 Risk Score) for HTTP/REST APIs, MCP servers, and POSIX CLIs linked to `.agent/backend-ledger.json`. |
+| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.1.0` | Hexagonal transport scaffolder, 21-rule security auditor, `/llms.txt`/`.md` doc reach (`--reach-doc`), and missing MCP client discovery (`--check-mcp-reach`). |
 | [`artisan-web-design`](skills/artisan-web-design/README.md) ([SKILL](skills/artisan-web-design/SKILL.md)) | `diseno` | `1.0.0` | Anti-AI-slop web design, 18 curated archetypes, OKLCH/modern web platform APIs, 19-signal firewall, and deterministic `--lint` engine. |
 | [`backend-core-governor`](skills/backend-core-governor/README.md) ([SKILL](skills/backend-core-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Backend core governor for 100% `.env.example` parity, client-secret boundary, ORM/SQL safety, anti-mock purge, and `.agent/backend-ledger.json` handshake. |
 | [`db-migration-governor`](skills/db-migration-governor/README.md) ([SKILL](skills/db-migration-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Schema diffing, 10-rule zero-downtime DDL & data-security firewall, and mandatory executable `UP`/`ROLLBACK` SQL compiler via `.agent/db-schema-ledger.json`. |

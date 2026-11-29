@@ -1,29 +1,28 @@
 # Arquitecto de API, MCP y CLI (`api-mcp-cli-architect`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-arquitectura-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Arquitecto hexagonal determinista de transportes, generador seguro (`--scaffold-suite` / `--scaffold`) y auditor de protocolo de 21 reglas (`v1.0.0`) para **APIs HTTP/REST**, **Servidores Model Context Protocol (MCP)** y **CLIs POSIX nativas para agentes**.
+Arquitecto hexagonal determinista de transportes, generador seguro (`--scaffold-suite` / `--scaffold`), auditor de 21 reglas, enrutador de documentación `/llms.txt`/`.md` (`--reach-doc`) y descubridor de clientes MCP faltantes (`--check-mcp-reach`) (`v1.1.0`).
 
 ---
 
 ## Resumen
 
-`api-mcp-cli-architect` evita endpoints inconsistentes, envenenamiento encubierto en servidores MCP y wrappers CLI inseguros durante sesiones de vibecoding. Consume servicios de dominio verificados desde `.agent/backend-ledger.json` (generado por `backend-core-governor`), centraliza guardias de seguridad en contratos compartidos (`contracts.py` / `contracts.ts`), evalúa los tres medios de transporte con un *Risk Score* (`0–100`) en `.agent/interface-ledger.json` y prepara contratos listos para `spec-lock-governor`.
+`api-mcp-cli-architect` evita endpoints inconsistentes, envenenamiento MCP, wrappers CLI inseguros y vectores de *Indirect Prompt Injection* al consultar documentación externa. Consume `.agent/backend-ledger.json`, centraliza guardias en `contracts.py` / `contracts.ts`, calcula el *Risk Score* (`0–100`) en `.agent/interface-ledger.json`, archiva documentación sanitizada en `.agent/recovery-vault/` y emite plantillas `.mcp.json` seguras ante capacidades faltantes.
 
 ---
 
 ## Capacidades Clave
 
 - **Suite Hexagonal Unificada (`--scaffold-suite`):** Genera módulos coherentes (`contracts`, `api_router`, `mcp_server`, `cli_main`) en Python o TypeScript conectados a `.agent/backend-ledger.json`.
-- **Escudo de Frontera API (7 Reglas):** Exige autenticación en mutaciones, validación estricta de esquemas, límites de tasa y payload, filtrado anti-SSRF (`169.254.169.254`), CORS seguro, controladores delgados y sobres de error **RFC 9457 (`application/problem+json`)**.
-- **Escudo MCP y Anti-Envenenamiento (8 Reglas):** Protege la pureza JSON-RPC 2.0 en `stdio` (`stderr` exclusivo para logs), bloquea inyecciones AutoMalTool y contrabando Unicode/RTL, impide *Tool Shadowing* (`AML.T0086`) y detecta inyección de comandos en `.mcp.json` (`CVE-2025-6514`), paquetes sin versión fija, secretos en texto plano y binds HTTP `0.0.0.0` sin autenticación.
-- **Escudo CLI POSIX Nativo para Agentes (6 Reglas):** Bloquea `shell=True`, limpia secretos ambientales mediante `build_sanitized_env()`, confina escrituras al workspace protegiendo archivos del plano de control y exige `--dry-run`/`--confirm`, `--timeout` y salida `--json` pura en `stdout`.
-- **Auditoría Simétrica Full y Delta (`--audit`, `--audit-api`, `--audit-mcp`, `--audit-cli`):** Calcula puntajes de riesgo (`0–100`) y veredictos `PASSED` / `PASSED_WITH_WARNINGS` / `BLOCKED`.
+- **Escudo Simétrico API, MCP y CLI de 21 Reglas (`--audit`):** Valida auth, anti-SSRF, RFC 9457, pureza `stdio`, anti-AutoMalTool/RTL, `AML.T0086`, `CVE-2025-6514`, prohibición de `shell=True`, `build_sanitized_env()`, `--dry-run`, `--timeout` y `--json`.
+- **Alcance Seguro de Docs Externos (`--reach-doc`):** Prioriza espejos `.md` y `/llms.txt` (con filtro SSRF y soporte `SENTINEL_ABCT_TOKEN` para `docs.bysentinel.dev`), neutraliza scripts/Unicode/prompt-injections y guarda el digest limpio en `.agent/recovery-vault/`.
+- **Descubrimiento de Clientes MCP Faltantes (`--check-mcp-reach --intent`):** Inspecciona `.mcp.json` para capacidades (`browser-automation`, `live-docs`, `web-research`, `database`, `repository`, `observability`) y sugiere configuraciones seguras con versión fija.
 - **Compuerta de Auto-Actualización (24 h):** Incluye [`scripts/check_update.py`](scripts/check_update.py) con caché local y fallback offline silencioso.
 
 ---
@@ -63,6 +62,12 @@ python3 skills/api-mcp-cli-architect/scripts/interface_engine.py --root . \
 # 3. Generar un adaptador individual endurecido
 python3 skills/api-mcp-cli-architect/scripts/interface_engine.py --root . \
   --scaffold mcp-ts --name "billing-mcp" --output src/interfaces/mcp_server.ts
+
+# 4. Consulta segura de docs externos y descubrimiento de clientes MCP faltantes
+python3 skills/api-mcp-cli-architect/scripts/interface_engine.py --root . \
+  --reach-doc "https://docs.bysentinel.dev"
+python3 skills/api-mcp-cli-architect/scripts/interface_engine.py --root . \
+  --check-mcp-reach --intent "browser-automation"
 ```
 
 ---

@@ -1,6 +1,6 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-2.8.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.9.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -31,7 +31,7 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 
 | Skill | Categoría | Versión | Propósito |
 | :--- | :--- | :--- | :--- |
-| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.es.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.0.0` | Arquitecto hexagonal de transportes, scaffolder seguro y auditor de 21 reglas (Risk Score 0–100) para APIs REST, MCP y CLIs POSIX conectado a `.agent/backend-ledger.json`. |
+| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.es.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.1.0` | Arquitecto hexagonal, auditor de 21 reglas, enrutador de docs `/llms.txt`/`.md` (`--reach-doc`) y descubrimiento MCP (`--check-mcp-reach`). |
 | [`artisan-web-design`](skills/artisan-web-design/README.es.md) ([SKILL](skills/artisan-web-design/SKILL.md)) | `diseno` | `1.0.0` | Diseño web anti-AI-slop, 18 arquetipos curados, APIs web modernas OKLCH, cortafuegos de 19 señales y motor `--lint`. |
 | [`backend-core-governor`](skills/backend-core-governor/README.es.md) ([SKILL](skills/backend-core-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Gobernador del núcleo backend: paridad `.env.example`, frontera cliente/servidor, seguridad ORM/SQL, purga anti-mocks y handshake `.agent/backend-ledger.json`. |
 | [`db-migration-governor`](skills/db-migration-governor/README.es.md) ([SKILL](skills/db-migration-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Auditor de esquemas ORM/SQL, cortafuegos DDL *zero-downtime* de 10 reglas y compilador obligatorio de SQL ejecutable (`UP` + `ROLLBACK`) mediante `.agent/db-schema-ledger.json`. |

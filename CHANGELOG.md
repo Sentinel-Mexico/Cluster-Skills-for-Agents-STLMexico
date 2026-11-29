@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.9.0] - 2026-11-29
+
+### Agregado
+- **`api-mcp-cli-architect` (`1.0.0` → `1.1.0`)**: Nuevas capacidades deterministas para consulta externa segura y descubrimiento de capacidades MCP:
+  - **Enrutamiento y Sanitización de Documentación Externa (`--reach-doc`)**: Bloqueo SSRF (`localhost`, `127.0.0.1`, `169.254.169.254`, rangos privados), prioridad `.md` / `/llms.txt`, soporte de token ABCT en `docs.bysentinel.dev` (`--abct-token` / `SENTINEL_ABCT_TOKEN`), eliminación de scripts/estilos/comentarios HTML/Unicode RTL y neutralización de *Indirect Prompt Injection* (`[REDACTED_PROMPT_INJECTION_VECTOR]`) con respaldo en `.agent/recovery-vault/reach-<hash>.md`.
+  - **Descubrimiento Guiado de Clientes MCP Faltantes (`--check-mcp-reach --intent`)**: Inspección de `.mcp.json` y emisión de 6 arquetipos `SAFE_MCP_ARCHETYPES` pre-blindados (`@pinned`, sin `sh -c`, secretos vía `${ENV_VAR}`).
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `api-mcp-cli-architect`**: Actualizada `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/api-mcp-cli-architect/README.md`, `skills/api-mcp-cli-architect/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.8.0` → `2.9.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.8.0] - 2026-11-29
 
 ### Agregado
