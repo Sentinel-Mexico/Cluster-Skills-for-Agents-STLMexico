@@ -1,6 +1,6 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-0.1.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)

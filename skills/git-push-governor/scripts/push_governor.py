@@ -154,7 +154,7 @@ def collect_delta_highlights(root: Path, limit: int = 8) -> List[str]:
             continue
         code = line[:2].strip()
         fpath = line[3:].strip()
-        if fpath in ("changelog.md", "changelog-dev.md", ".agent/semver-ledger.json"):
+        if fpath in ("changelog.md", "CHANGELOG.md", "changelog-dev.md", ".agent/semver-ledger.json"):
             continue
         if code in ("A", "??"):
             added.append(fpath)
@@ -215,7 +215,7 @@ def update_changelog_idempotent(
     header_title = (
         "# CHANGELOG — Producción (`main`)\n\n"
         "Registro oficial de versiones estables bajo estándar [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [SemVer 2.0.0](https://semver.org/).\n"
-        if file_name == "changelog.md"
+        if file_name.lower() == "changelog.md"
         else "# CHANGELOG-DEV — Desarrollo (`dev`)\n\n"
              "Bitácora continua de iteraciones, entregas de sprint y cambios en rama de desarrollo gobernada por `semver-governor`.\n"
     )
@@ -311,8 +311,9 @@ def sync_changelogs_only(
             update_changelog_idempotent(root, "changelog-dev.md", version, level, reason, highlights)
         )
     if target in ("main", "both", "all"):
+        main_changelog = "CHANGELOG.md" if ((root / "CHANGELOG.md").exists() and not (root / "changelog.md").exists()) else "changelog.md"
         updated_files.append(
-            update_changelog_idempotent(root, "changelog.md", version, level, reason, highlights)
+            update_changelog_idempotent(root, main_changelog, version, level, reason, highlights)
         )
     if target not in ("dev", "main", "both", "all", "none"):
         updated_files.append(

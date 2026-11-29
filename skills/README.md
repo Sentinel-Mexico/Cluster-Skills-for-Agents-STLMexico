@@ -65,7 +65,7 @@ skills/<nombre-skill>/
    {
      "id": "<nombre-skill>",
      "name": "<Nombre legible>",
-     "version": "0.1.0",
+     "version": "1.0.0",
      "category": "automatizacion",
      "status": "active",
      "path": "skills/<nombre-skill>",

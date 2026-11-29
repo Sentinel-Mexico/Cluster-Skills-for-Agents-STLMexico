@@ -125,9 +125,9 @@ def should_skip_file(root: Path, fpath: Path, include_skills: bool = False) -> b
     if fpath.name in PROTECTED_FILES:
         return True
     rel = fpath.relative_to(root).as_posix()
-    if not include_skills and rel.startswith("skills/") and fpath.name == "SKILL.md":
+    if not include_skills and rel.startswith("skills/"):
         return True
-    if rel.startswith("templates/") and fpath.name == "SKILL.md":
+    if rel.startswith("templates/"):
         return True
     return False
 
