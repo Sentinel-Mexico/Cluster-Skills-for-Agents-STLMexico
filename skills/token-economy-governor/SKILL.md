@@ -1,11 +1,11 @@
 ---
 name: token-economy-governor
-description: Bidirectional token and context budget governor. Builds and incrementally patches a repository topology mind map (.agent/TOPOLOGY_MATRIX.md and .agent/topology-index.json) showing every file, its symbols, purpose, and exact cross-file connections, while enforcing high-density output syntax, recoverable command-output digesting, instruction-file compaction, session codeledger tracking, and quota/context-exhaustion cross-agent handoff compilation (--handoff / --resume) via .agent/HANDOFF.md. ALWAYS activate first to minimize input and output token consumption when exploring, modifying, expanding, or testing any codebase.
+description: Bidirectional token and context budget governor. Builds and incrementally patches a repository topology mind map (.agent/TOPOLOGY_MATRIX.md and .agent/topology-index.json) showing every file, its symbols, purpose, and exact cross-file connections, while enforcing high-density output syntax, recoverable command-output digesting, instruction-file compaction, quarantined local-script delegation (.agent/auto-scripts/) for mechanical/batch tasks, session codeledger tracking, and cross-agent handoff compilation (--handoff / --resume) via .agent/HANDOFF.md. ALWAYS activate first to minimize input and output token consumption when exploring, modifying, expanding, or testing any codebase.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf
 metadata:
   author: Sentinel Mexico
-  version: "1.2.0"
+  version: "1.3.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/token-economy-governor"
   category: context-and-token-governance
@@ -80,12 +80,27 @@ Eliminate redundant file re-reads during multi-turn sessions by maintaining `.ag
   ```
 - If the file's SHA-256 `node_sig` on disk matches the ledger (`"re_read_needed": false`), **do not re-read the file**; rely on the recorded summary.
 
-### 1.6 Mechanical Task Script Delegation (`--delegate-script`)
-When performing repetitive transformations, mass regex refactors, or batch data normalization, write a short deterministic script under `.agent/auto-scripts/<task>.py` and run it via `--delegate-script` instead of spending turn-by-turn output tokens on manual edits:
-```bash
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script <task>.py
-```
-Executes with a hard `60s` timeout inside `.agent/auto-scripts/`, archives full stdout/stderr in `.agent/recovery-vault/`, and returns only the exit code and compact digest.
+### 1.6 Quarantined Local-Script Delegation (`.agent/auto-scripts/` 3-Step Protocol)
+1. **Lookup Reusable Auto-Scripts First (`--list-scripts`):**
+   Before spending output tokens generating repetitive edits across many files (bulk regex replacements, CSV/JSON/locale transformations, AST codemods, batch log extraction), check if an audited macro already exists in `.agent/auto-scripts/`:
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . --list-scripts
+   ```
+2. **Author & Quarantine-Verify New Auto-Scripts (`--register-script`):**
+   Write the helper script into `.agent/auto-scripts/<task_name>.py` (or `.mjs` / `.sh`), then pass it through the deterministic **Signed Quarantine Gate**:
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+     --register-script .agent/auto-scripts/<task_name>.py \
+     --desc "Batch normalize i18n keys across locale JSON files"
+   ```
+   - Audits AST/lexical rules (blocking network egress, `shell=True`, out-of-workspace path traversal, control-plane tampering, and planted self-poisoning hooks) and records its SHA-256 `script_sig` in `.agent/auto-scripts-registry.json`.
+3. **Execute in Ephemeral Sanitized Sandbox (`--delegate-script`):**
+   Run the verified script with stripped environment credentials, timeout protection, and automatic output compression:
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+     --delegate-script <task_name>.py --script-args "--dry-run"
+   ```
+   - Full stdout/stderr is archived in `.agent/recovery-vault/auto-script-<id>.log`, returning **only the clean result payload (<120 tokens)** to your active context window.
 
 ---
 

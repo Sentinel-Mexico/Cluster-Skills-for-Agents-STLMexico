@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.14.0] - 2026-11-29
+
+### Agregado
+- **`token-economy-governor` (`1.2.0` → `1.3.0`)**: Motor completo y blindado de delegación local de scripts (`local-script-delegation`) en `.agent/auto-scripts/` (100% Python 3.10+ stdlib):
+  - **Compuerta de Cuarentena Firmada SHA-256 (`--register-script` y `--list-scripts`)**: Auditoría AST/léxica que bloquea exfiltración de red (`urllib`/`requests`/`socket`/`curl`, salvo `--allow-net`), banners/hooks de *self-poisoning*, `shell=True`/`os.system`/`eval`/`exec`, manipulación de dotfiles/plano de control y errores de sintaxis, registrando `script_sig` en `.agent/auto-scripts-registry.json` con verificación viva de integridad.
+  - **Ejecución en Sandbox Efímero Sanitizado (`--delegate-script`, `--script-args`)**: Re-audita ante cualquier alteración en disco, bloquea *path traversal*, limpia variables de entorno con secretos (`allowlist` + `WORKSPACE_ROOT`), archiva salida completa en `.agent/recovery-vault/auto-script-<id>.log` y retorna únicamente el resultado limpio (`<120` tokens).
+
+### Cambiado
+- **Contrato y documentación bilingüe de `token-economy-governor`**: Protocolo formal de 3 pasos en la sección 1.6 de `SKILL.md`, actualizada `LOCAL_VERSION = "1.3.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.13.0` → `2.14.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.13.0] - 2026-11-29
 
 ### Agregado

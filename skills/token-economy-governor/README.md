@@ -1,13 +1,13 @@
 # Token Economy Governor (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Bidirectional input and output token budget governor (`v1.2.0`) powered by incremental topological indexing, session CodeLedger anti-reread memory, sandboxed script delegation, recoverable command digests, unslop turn closures, and cryptographic cross-agent handoff/resume (`--handoff` / `--resume`).
+Bidirectional input and output token budget governor (`v1.3.0`) powered by incremental topological indexing, session CodeLedger memory, SHA-256 quarantined script delegation (`--register-script` / `--delegate-script`), recoverable digests, unslop closures, and cryptographic handoff/resume (`--handoff` / `--resume`).
 
 ---
 
@@ -23,7 +23,7 @@ Bidirectional input and output token budget governor (`v1.2.0`) powered by incre
 - **Targeted Subgraph Querying (`--query`):** Extracts only direct callers/callees at controlled `--depth` around a target file before editing.
 - **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persists SHA-256 `node_sig` and 1-line state notes in `.agent/session-codeledger.json` (`re_read_needed: false` when unchanged).
 - **Cross-Agent Handoff & Cryptographic Resume (`--handoff`, `--resume`):** Compiles `<300`-token L1/L2/L3 state into `.agent/HANDOFF.md` + `.agent/handoff-state.json` (redacting credentials/ABCT tokens) and verifies `tree_sig` on next-session bootstrap.
-- **Mechanical Script Delegation (`--delegate-script`):** Executes batch scripts strictly inside `.agent/auto-scripts/` (60s timeout) with vault log archiving.
+- **Quarantined Local-Script Delegation (`--list-scripts`, `--register-script`, `--delegate-script`):** Audits AST/lexical security rules (blocking network egress, self-poisoning banners, `shell=True`, `eval`, control-plane tampering), signs scripts with SHA-256 in `.agent/auto-scripts-registry.json`, strips ambient secrets, and returns `<120`-token clean payloads.
 - **Unslop Turn Closure & Profiles (`--turn-summary`, `--profile`):** Emits compact `git diff --stat` JSON verdicts while preserving `db-migration-governor` SQL blocks and `sec-perf-governor` approval tables (`Clarity Override`).
 - **Recoverable Command Digest Vault (`--exec-digest`, `--restore`) & Compaction (`--shrink-doc`):** Captures verbose logs in full on disk while compacting markdown contracts.
 - **24-Hour Self-Update Gate:** Includes [`scripts/check_update.py`](scripts/check_update.py) with local caching and silent offline fallback.
@@ -62,8 +62,10 @@ python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
   --record-touch src/app.py --action read --note "Auth middleware verified"
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
 
-# 3. Delegate batch refactor script & emit unslop turn diff summary
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py
+# 3. Lookup, quarantine-register & delegate batch script + emit unslop turn summary
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --list-scripts
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --register-script .agent/auto-scripts/batch_rename.py --desc "Batch rename"
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py --script-args "--dry-run"
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
 
 # 4. Compile quota/context handoff & cryptographically resume session

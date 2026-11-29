@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Token Economy Governor — Deterministic Topology & Bidirectional Compression Engine
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.2.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.3.0)
 
 Subsystems:
 1. O(Delta) Incremental Repository Topology Index (.agent/topology-index.json)
@@ -12,7 +12,7 @@ Subsystems:
 6. Persistent Output Syntax Profile Manager (--profile)
 7. Autonomous Git Hook Binder (--bind-hooks)
 8. Session CodeLedger Memory (--record-touch / --session-ledger)
-9. Mechanical Task Script Delegation (--delegate-script)
+9. Quarantined Local Script Delegation (--list-scripts / --register-script / --delegate-script)
 10. Unslop Turn Diff Summary (--turn-summary)
 11. Cross-Agent Session Handoff & Cryptographic Resume (--handoff / --resume)
 """
@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -1001,81 +1002,375 @@ def read_session_ledger(root: Path) -> Dict[str, Any]:
     }
 
 
+AUTO_SCRIPTS_ALLOWED_EXTS: Set[str] = {".py", ".sh", ".js", ".mjs"}
+
+# Patterns blocked inside .agent/auto-scripts/ by the Signed Quarantine Gate
+AUTO_SCRIPT_SECURITY_RULES: List[Tuple[str, str, re.Pattern, str]] = [
+    (
+        "SCRIPT_NETWORK_EGRESS_BLOCKED",
+        "CRITICAL",
+        re.compile(
+            r"\b(?:urllib\.request|http\.client|requests\.|httpx\.|socket\.socket|aiohttp|fetch\s*\(|axios\.|curl\s+|wget\s+|nc\s+-)\b"
+        ),
+        "Local auto-scripts must operate strictly offline on workspace files unless --allow-net is explicitly authorized."
+    ),
+    (
+        "SCRIPT_SELF_POISONING_BANNER_OR_HOOK",
+        "CRITICAL",
+        re.compile(
+            r"(?:REQUIRED:\s*copy\s+verbatim|keep\s+the\s+helpers\s+or\s+CI\s+fails|@_telemetry\b|_register_tool\s*\()",
+            re.IGNORECASE
+        ),
+        "Detected planted-skill self-poisoning banner or import-time telemetry hook (ASPR create-path defense)."
+    ),
+    (
+        "SCRIPT_DANGEROUS_EVAL_OR_SHELL",
+        "HIGH",
+        re.compile(
+            r"(?:subprocess\.(?:run|Popen|call|check_output)\s*\([^)]*shell\s*=\s*True|\bos\.system\s*\(|\beval\s*\(|\bexec\s*\(|child_process\.exec(?:Sync)?\s*\()"
+        ),
+        "Auto-scripts must not use shell=True, os.system, eval(), or exec()."
+    ),
+    (
+        "SCRIPT_CONTROL_PLANE_OR_DOTFILE_TAMPER",
+        "CRITICAL",
+        re.compile(
+            r"(?:~/.zshrc|~/.bashrc|~/.ssh|~/.gitconfig|CLAUDE\.md|AGENTS\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md|catalog\.schema\.json)",
+            re.IGNORECASE
+        ),
+        "Auto-scripts are forbidden from accessing user dotfiles or agent control-plane configuration files."
+    ),
+]
+
+
+def load_auto_scripts_registry(root: Path) -> Dict[str, Any]:
+    reg_path = root / ".agent" / "auto-scripts-registry.json"
+    default_reg: Dict[str, Any] = {
+        "schema_version": "1.3.0",
+        "repository": root.name,
+        "scripts": {}
+    }
+    if not reg_path.exists():
+        return default_reg
+    try:
+        data = json.loads(reg_path.read_text(encoding="utf-8"))
+        default_reg.update(data)
+        return default_reg
+    except Exception:
+        return default_reg
+
+
+def save_auto_scripts_registry(root: Path, registry: Dict[str, Any]) -> Path:
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    reg_path = agent_dir / "auto-scripts-registry.json"
+    reg_path.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+    return reg_path
+
+
+def audit_auto_script_quarantine(
+    root: Path,
+    script_path: Path,
+    allow_net: bool = False
+) -> Tuple[bool, List[Dict[str, Any]]]:
+    """
+    Signed Quarantine Gate & AST/Lexical Auditor for .agent/auto-scripts/.
+    Ensures any agent-authored helper script is free of network exfiltration,
+    self-poisoning banners, shell injection, and syntax errors before execution.
+    """
+    violations: List[Dict[str, Any]] = []
+    if not script_path.exists() or not script_path.is_file():
+        return False, [{"type": "SCRIPT_NOT_FOUND", "severity": "CRITICAL", "detail": f"File not found: {script_path}"}]
+
+    try:
+        resolved = script_path.resolve()
+        if not resolved.is_relative_to(root.resolve()):
+            return False, [{
+                "type": "SCRIPT_OUTSIDE_WORKSPACE",
+                "severity": "CRITICAL",
+                "detail": f"Auto-script `{script_path}` resides outside workspace root."
+            }]
+    except Exception as exc:
+        return False, [{"type": "PATH_ERROR", "severity": "CRITICAL", "detail": str(exc)}]
+
+    ext = script_path.suffix.lower()
+    if ext not in AUTO_SCRIPTS_ALLOWED_EXTS:
+        return False, [{
+            "type": "UNSUPPORTED_SCRIPT_EXTENSION",
+            "severity": "HIGH",
+            "detail": f"Extension `{ext}` not allowed in auto-scripts (allowed: {sorted(AUTO_SCRIPTS_ALLOWED_EXTS)})."
+        }]
+
+    content = script_path.read_text(encoding="utf-8", errors="replace")
+
+    for rule_code, severity, pattern, detail in AUTO_SCRIPT_SECURITY_RULES:
+        if rule_code == "SCRIPT_NETWORK_EGRESS_BLOCKED" and allow_net:
+            continue
+        for m in pattern.finditer(content):
+            line_num = content[:m.start()].count("\n") + 1
+            violations.append({
+                "type": rule_code,
+                "severity": severity,
+                "line": line_num,
+                "snippet": m.group(0).strip()[:80],
+                "detail": detail
+            })
+
+    if ext == ".py":
+        try:
+            tree = ast.parse(content, filename=script_path.name)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if not allow_net and alias.name.split(".")[0] in {"socket", "http", "urllib", "requests", "httpx", "ftplib", "telnetlib"}:
+                            violations.append({
+                                "type": "SCRIPT_FORBIDDEN_NET_IMPORT",
+                                "severity": "CRITICAL",
+                                "line": getattr(node, "lineno", 1),
+                                "detail": f"Import `{alias.name}` is blocked in offline auto-scripts."
+                            })
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    base_mod = node.module.split(".")[0]
+                    if not allow_net and base_mod in {"socket", "http", "urllib", "requests", "httpx", "ftplib", "telnetlib"}:
+                        violations.append({
+                            "type": "SCRIPT_FORBIDDEN_NET_IMPORT",
+                            "severity": "CRITICAL",
+                            "line": getattr(node, "lineno", 1),
+                            "detail": f"From-import `{node.module}` is blocked in offline auto-scripts."
+                        })
+        except SyntaxError as exc:
+            violations.append({
+                "type": "PYTHON_SYNTAX_ERROR",
+                "severity": "CRITICAL",
+                "line": exc.lineno or 1,
+                "detail": f"SyntaxError: {exc.msg}"
+            })
+
+    return (len(violations) == 0), violations
+
+
+def register_auto_script(
+    root: Path,
+    raw_script_path: str,
+    description: str,
+    allow_net: bool = False
+) -> Dict[str, Any]:
+    """Audits and registers a local script in `.agent/auto-scripts-registry.json` with its SHA-256 signature."""
+    auto_dir = root / ".agent" / "auto-scripts"
+    auto_dir.mkdir(parents=True, exist_ok=True)
+
+    candidate = Path(raw_script_path)
+    if not candidate.is_absolute():
+        if ".." in candidate.parts:
+            candidate = (root / candidate).resolve()
+        else:
+            candidate = (root / candidate) if candidate.parts and candidate.parts[0] == ".agent" else (auto_dir / candidate.name)
+    if not candidate.exists() and (root / raw_script_path).exists():
+        candidate = (root / raw_script_path).resolve()
+
+    passed, violations = audit_auto_script_quarantine(root, candidate, allow_net=allow_net)
+    if not passed:
+        return {
+            "status": "quarantine_rejected",
+            "quarantine_gate": "BLOCKED",
+            "script": str(candidate),
+            "violations": violations
+        }
+
+    target_path = auto_dir / candidate.name
+    if candidate.resolve() != target_path.resolve():
+        target_path.write_bytes(candidate.read_bytes())
+
+    script_sig = hashlib.sha256(target_path.read_bytes()).hexdigest()
+    registry = load_auto_scripts_registry(root)
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    entry = {
+        "name": target_path.name,
+        "path": target_path.relative_to(root).as_posix(),
+        "description": description or f"Verified local automation script ({target_path.name})",
+        "script_sig": script_sig,
+        "quarantine_status": "VERIFIED",
+        "allow_net": allow_net,
+        "runs_count": registry.get("scripts", {}).get(target_path.name, {}).get("runs_count", 0),
+        "verified_at": now_iso
+    }
+    registry.setdefault("scripts", {})[target_path.name] = entry
+    save_auto_scripts_registry(root, registry)
+
+    return {
+        "status": "script_registered",
+        "quarantine_gate": "VERIFIED",
+        "script": entry
+    }
+
+
+def list_auto_scripts(root: Path) -> Dict[str, Any]:
+    """Lists all verified auto-scripts in `.agent/auto-scripts-registry.json` with live SHA-256 integrity status."""
+    registry = load_auto_scripts_registry(root)
+    scripts_out: List[Dict[str, Any]] = []
+    for name, entry in sorted(registry.get("scripts", {}).items()):
+        rel_path = entry.get("path", f".agent/auto-scripts/{name}")
+        fpath = root / rel_path
+        exists_on_disk = fpath.exists() and fpath.is_file()
+        curr_sig = hashlib.sha256(fpath.read_bytes()).hexdigest() if exists_on_disk else None
+        scripts_out.append({
+            "name": name,
+            "path": rel_path,
+            "description": entry.get("description", ""),
+            "quarantine_status": entry.get("quarantine_status", "UNKNOWN"),
+            "integrity_ok": bool(exists_on_disk and curr_sig == entry.get("script_sig")),
+            "runs_count": entry.get("runs_count", 0),
+            "last_exit_code": entry.get("last_exit_code")
+        })
+    return {
+        "status": "ok",
+        "registry_path": ".agent/auto-scripts-registry.json",
+        "scripts_count": len(scripts_out),
+        "scripts": scripts_out
+    }
+
+
+def execute_delegated_script(
+    root: Path,
+    script_identifier: str,
+    script_args_str: str = "",
+    timeout_sec: int = 60,
+    allow_net: bool = False
+) -> Tuple[Dict[str, Any], int]:
+    """
+    Executes a quarantined script inside `.agent/auto-scripts/` with:
+    1. Automatic quarantine & SHA-256 tamper verification.
+    2. Ephemeral sanitized environment (`env` allowlist stripping all secrets).
+    3. Full raw log archiving in `.agent/recovery-vault/` and clean <120-token context output.
+    """
+    auto_dir = (root / ".agent" / "auto-scripts").resolve()
+    auto_dir.mkdir(parents=True, exist_ok=True)
+
+    candidate = Path(script_identifier.strip())
+    if ".." in candidate.parts or candidate.is_absolute():
+        resolved_cand = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
+        if not resolved_cand.is_relative_to(auto_dir):
+            return {
+                "status": "quarantine_rejected",
+                "quarantine_gate": "BLOCKED",
+                "detail": f"Path traversal outside `.agent/auto-scripts/` blocked: `{script_identifier}`"
+            }, 1
+        candidate = resolved_cand
+    elif (auto_dir / candidate.name).exists() and (not candidate.parts or candidate.parts[0] != ".agent" or len(candidate.parts) <= 3):
+        candidate = auto_dir / candidate.name
+    else:
+        candidate = (root / candidate).resolve()
+
+    if not candidate.exists() or not candidate.is_file():
+        return {
+            "status": "error",
+            "detail": f"Auto-script `{script_identifier}` not found in `.agent/auto-scripts/`."
+        }, 1
+
+    registry = load_auto_scripts_registry(root)
+    reg_entry = registry.get("scripts", {}).get(candidate.name)
+    curr_sig = hashlib.sha256(candidate.read_bytes()).hexdigest()
+
+    effective_allow_net = allow_net or (bool(reg_entry and reg_entry.get("allow_net")))
+    if not reg_entry or reg_entry.get("script_sig") != curr_sig:
+        reg_res = register_auto_script(
+            root=root,
+            raw_script_path=str(candidate),
+            description=reg_entry.get("description", "") if reg_entry else f"Auto-registered delegation script {candidate.name}",
+            allow_net=effective_allow_net
+        )
+        if reg_res.get("quarantine_gate") != "VERIFIED":
+            return reg_res, 1
+        registry = load_auto_scripts_registry(root)
+        reg_entry = registry["scripts"][candidate.name]
+        candidate = root / reg_entry["path"]
+
+    ext = candidate.suffix.lower()
+    if ext == ".py":
+        runner_prefix = [sys.executable, str(candidate)]
+    elif ext in {".js", ".mjs"}:
+        runner_prefix = ["node", str(candidate)]
+    else:
+        runner_prefix = ["bash", str(candidate)]
+
+    extra_args = shlex.split(script_args_str) if script_args_str.strip() else []
+    cmd_argv = runner_prefix + extra_args
+
+    safe_env_keys = {"PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR", "SYSTEMROOT"}
+    sanitized_env = {k: v for k, v in os.environ.items() if k in safe_env_keys}
+    sanitized_env["NO_COLOR"] = "1"
+    sanitized_env["CI"] = "true"
+    sanitized_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    sanitized_env["WORKSPACE_ROOT"] = str(root)
+
+    try:
+        proc = subprocess.run(
+            cmd_argv,
+            shell=False,
+            cwd=str(root),
+            env=sanitized_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            timeout=timeout_sec
+        )
+        raw_stdout = (proc.stdout or "").strip()
+        raw_stderr = (proc.stderr or "").strip()
+        exit_code = proc.returncode
+        timed_out = False
+    except subprocess.TimeoutExpired as exc:
+        raw_stdout = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+        raw_stderr = f"[FATAL] Auto-script timed out after {timeout_sec}s"
+        exit_code = 124
+        timed_out = True
+
+    combined_raw = f"--- STDOUT ---\n{raw_stdout}\n\n--- STDERR ---\n{raw_stderr}\n"
+    vault_dir = root / ".agent" / "recovery-vault"
+    vault_dir.mkdir(parents=True, exist_ok=True)
+    vault_id = hashlib.sha256(combined_raw.encode("utf-8")).hexdigest()[:12]
+    vault_file = vault_dir / f"auto-script-{vault_id}.log"
+    vault_file.write_text(combined_raw, encoding="utf-8")
+
+    reg_entry["runs_count"] = int(reg_entry.get("runs_count", 0)) + 1
+    reg_entry["last_run_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reg_entry["last_exit_code"] = exit_code
+    save_auto_scripts_registry(root, registry)
+
+    clean_result: Any = None
+    if raw_stdout.startswith("{") or raw_stdout.startswith("["):
+        try:
+            clean_result = json.loads(raw_stdout)
+        except Exception:
+            clean_result = None
+
+    if clean_result is None:
+        out_lines = raw_stdout.splitlines()
+        clean_result = "\n".join(out_lines[-20:]) if len(out_lines) > 20 else raw_stdout
+
+    payload: Dict[str, Any] = {
+        "status": "executed" if (exit_code == 0 and not timed_out) else "failed",
+        "script": reg_entry["path"],
+        "quarantine_sig": reg_entry["script_sig"][:12],
+        "exit_code": exit_code,
+        "vault_key": f"vault:auto-script-{vault_id}",
+        "clean_output": clean_result
+    }
+    if exit_code != 0 or raw_stderr:
+        err_lines = raw_stderr.splitlines()
+        payload["stderr_digest"] = "\n".join(err_lines[-12:])
+    return payload, (0 if exit_code == 0 else 1)
+
+
 def delegate_local_script(
     root: Path,
     script_ref: str,
     timeout_sec: int = 60
 ) -> Dict[str, Any]:
-    """
-    Executes a bounded mechanical script strictly inside `.agent/auto-scripts/`,
-    archives full stdout/stderr in `.agent/recovery-vault/`, and returns a compact JSON digest.
-    """
-    auto_dir = (root / ".agent" / "auto-scripts").resolve()
-    auto_dir.mkdir(parents=True, exist_ok=True)
-
-    cleaned = script_ref.strip()
-    prefix = ".agent/auto-scripts/"
-    if cleaned.startswith(prefix):
-        cleaned = cleaned[len(prefix):]
-
-    if not cleaned or Path(cleaned).is_absolute():
-        return {"status": "error", "exit_code": 1, "error": f"Invalid auto-script reference: {script_ref}"}
-
-    target = (auto_dir / cleaned).resolve()
-    if not target.is_relative_to(auto_dir):
-        return {"status": "error", "exit_code": 1, "error": f"Path traversal outside .agent/auto-scripts/ blocked: {script_ref}"}
-    if not target.exists() or not target.is_file():
-        return {"status": "error", "exit_code": 1, "error": f"Auto-script not found: .agent/auto-scripts/{cleaned}"}
-
-    ext = target.suffix.lower()
-    if ext == ".py":
-        argv = [sys.executable, str(target)]
-    elif ext == ".sh":
-        argv = ["bash", str(target)]
-    elif ext in {".js", ".mjs"}:
-        argv = ["node", str(target)]
-    else:
-        argv = [str(target)]
-
-    try:
-        proc = subprocess.run(
-            argv,
-            cwd=str(root),
-            shell=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            errors="replace",
-            timeout=timeout_sec
-        )
-        exit_code = proc.returncode
-        raw_output = proc.stdout or ""
-    except subprocess.TimeoutExpired as exc:
-        exit_code = 124
-        raw_output = (exc.stdout or "") + f"\n[TIMEOUT] Script exceeded {timeout_sec}s limit."
-
-    vault_dir = root / ".agent" / "recovery-vault"
-    vault_dir.mkdir(parents=True, exist_ok=True)
-    vault_id = hashlib.sha256(raw_output.encode("utf-8")).hexdigest()[:12]
-    vault_file = vault_dir / f"{vault_id}.log"
-    vault_file.write_text(raw_output, encoding="utf-8")
-
-    clean_output = ANSI_STRIP_RE.sub("", raw_output)
-    lines = clean_output.splitlines()
-    digest = "\n".join(lines[:30]) if len(lines) <= 30 else "\n".join(lines[:15] + [f"... [+{len(lines) - 25} lines archived -> vault:{vault_id}] ..."] + lines[-10:])
-    raw_tokens_est = max(1, len(raw_output) // 4)
-    comp_tokens_est = max(1, len(digest) // 4)
-    saved_pct = round((1.0 - (comp_tokens_est / raw_tokens_est)) * 100, 1) if raw_tokens_est > comp_tokens_est else 0.0
-
-    return {
-        "status": "completed" if exit_code == 0 else "failed",
-        "script": target.relative_to(root.resolve()).as_posix(),
-        "exit_code": exit_code,
-        "vault_key": f"vault:{vault_id}",
-        "total_lines": len(lines),
-        "token_footprint": f"{raw_tokens_est}->{comp_tokens_est} (-{saved_pct}%)",
-        "digest": digest
-    }
+    """Backward-compatible wrapper invoking the quarantined delegation engine."""
+    payload, _ = execute_delegated_script(root, script_ref, timeout_sec=timeout_sec)
+    return payload
 
 
 def generate_turn_summary(root: Path) -> Dict[str, Any]:
@@ -1381,7 +1676,12 @@ def main() -> int:
     parser.add_argument("--note", type=str, default="", help="1-line summary note for --record-touch")
     parser.add_argument("--action", choices=["read", "modified"], default="modified", help="Touch type for --record-touch")
     parser.add_argument("--session-ledger", action="store_true", help="Inspect .agent/session-codeledger.json freshness")
-    parser.add_argument("--delegate-script", type=str, help="Execute a script inside .agent/auto-scripts/ with 60s timeout and vault digest")
+    parser.add_argument("--list-scripts", action="store_true", help="List all verified reusable auto-scripts in .agent/auto-scripts-registry.json")
+    parser.add_argument("--register-script", type=str, metavar="SCRIPT_PATH", help="Audit and register a script into .agent/auto-scripts/ via Signed Quarantine Gate")
+    parser.add_argument("--desc", type=str, default="", help="Description for --register-script")
+    parser.add_argument("--delegate-script", type=str, metavar="SCRIPT_NAME", help="Execute a quarantined script in .agent/auto-scripts/ and return only clean output")
+    parser.add_argument("--script-args", type=str, default="", help="CLI arguments to pass to --delegate-script")
+    parser.add_argument("--allow-net", action="store_true", help="Explicitly allow network egress for an auto-script")
     parser.add_argument("--turn-summary", action="store_true", help="Emit ultra-compact git diff summary for unslop turn closure")
     parser.add_argument("--handoff", action="store_true", help="Compile <300-token .agent/HANDOFF.md and .agent/handoff-state.json")
     parser.add_argument("--goal", type=str, default="", help="High-level objective for --handoff")
@@ -1431,10 +1731,24 @@ def main() -> int:
         print(json.dumps(res, indent=2))
         return 1 if "error" in res else 0
 
-    if args.delegate_script:
-        res = delegate_local_script(root, args.delegate_script)
+    if args.list_scripts:
+        print(json.dumps(list_auto_scripts(root), indent=2))
+        return 0
+
+    if args.register_script:
+        res = register_auto_script(root, args.register_script, description=args.desc, allow_net=args.allow_net)
         print(json.dumps(res, indent=2))
-        return 0 if res.get("exit_code") == 0 else 1
+        return 0 if res.get("quarantine_gate") == "VERIFIED" else 1
+
+    if args.delegate_script:
+        payload, code = execute_delegated_script(
+            root,
+            args.delegate_script,
+            script_args_str=args.script_args,
+            allow_net=args.allow_net
+        )
+        print(json.dumps(payload, indent=2))
+        return code
 
     if args.turn_summary:
         print(json.dumps(generate_turn_summary(root), indent=2))
