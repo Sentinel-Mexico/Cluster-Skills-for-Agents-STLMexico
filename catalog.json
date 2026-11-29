@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "language": "es"
   },
   "categories": [
@@ -239,6 +239,18 @@
       "description": "Arquitecto hexagonal determinista de transportes, scaffolder seguro (--scaffold-suite / --scaffold) y auditor de 21 reglas con Risk Score (0-100) para APIs HTTP/REST, servidores MCP y CLIs POSIX nativas de agentes, en handshake con .agent/backend-ledger.json y salida en .agent/interface-ledger.json.",
       "authors": ["Sentinel Mexico"],
       "tags": ["api", "mcp", "cli", "hexagonal-architecture", "rfc-9457", "protocol-security", "scaffolding"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "db-migration-governor",
+      "name": "DB Migration Governor",
+      "version": "1.0.0",
+      "category": "arquitectura",
+      "status": "active",
+      "path": "skills/db-migration-governor",
+      "description": "Gobernador determinista de esquemas de bases de datos, cortafuegos DDL zero-downtime de 10 reglas y compilador de migraciones SQL ejecutables (UP + ROLLBACK) para Prisma, Drizzle, TypeORM, SQLAlchemy/Django y SQL crudo mediante .agent/db-schema-ledger.json.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["database", "sql", "migrations", "zero-downtime", "orm", "schema-diff", "data-security"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

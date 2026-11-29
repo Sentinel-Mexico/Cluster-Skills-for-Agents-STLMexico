@@ -36,7 +36,8 @@ CODE_EXTENSIONS: Set[str] = {
 }
 
 SELF_ENGINE_FILES: Set[str] = {
-    "interface_engine.py", "backend_engine.py", "sec_perf_engine.py",
+    "interface_engine.py", "backend_engine.py", "db_migration_engine.py",
+    "cluster_sync_engine.py", "sec_perf_engine.py",
     "verify_engine.py", "spec_lock_engine.py", "economy_engine.py",
     "semver_engine.py", "semver_bump.py", "push_governor.py",
     "sync_version.py", "architect_engine.py", "readme_engine.py",

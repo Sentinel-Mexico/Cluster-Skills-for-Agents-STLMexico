@@ -5,6 +5,20 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.6.0] - 2026-11-29
+
+### Agregado
+- **Nueva skill `db-migration-governor` (`v1.0.0`)**: Auditor determinista de esquemas ORM/SQL, cortafuegos DDL *zero-downtime* de 10 reglas y compilador obligatorio de migraciones SQL ejecutables (`UP` + `ROLLBACK`) mediante `.agent/db-schema-ledger.json`:
+  - **Descubrimiento políglota y diff `O(Delta)`**: Parsers para `schema.prisma`, Drizzle (`pgTable`/`mysqlTable`/`sqliteTable`), Python ORMs (SQLAlchemy/Django/SQLModel) y `.sql` crudo sin quemar ventana de contexto.
+  - **Compilador multi-dialecto (`--compile-sql`)**: Emite scripts idempotentes y transaccionales (`postgresql`, `mysql`, `sqlite`) en `.agent/migrations/` junto con `delivery_markdown` para garantizar *Clarity Override* en la respuesta final al usuario.
+  - **Cortafuegos de 10 reglas + Registro de consultas (`--register-query`)**: Bloquea `DROP`/`TRUNCATE` sin aprobación, URIs con credenciales hardcodeadas, interpolación SQL (`CWE-89`), `ADD COLUMN ... NOT NULL` sin `DEFAULT`, columnas `password`/PII en texto plano, tablas sin llave primaria, `DELETE`/`UPDATE` sin `WHERE`, llaves foráneas sin índice, omisiones de `deleted_at`/`tenant_id` e índices sin `CONCURRENTLY`/`IF NOT EXISTS`.
+  - Documentación bilingüe (`README.md`, `README.es.md`), referencia técnica (`references/REFERENCE.md`), verificador de actualizaciones (`scripts/check_update.py`) y symlinks locales instalados.
+
+### Cambiado
+- **Catálogo del cluster (`15` → `16` skills activas)**: Registrada `db-migration-governor` en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`, incluyendo `db-migration` en los diagramas Mermaid de arquitectura.
+- **Compatibilidad interna en `api-mcp-cli-architect`**: Añadidos `db_migration_engine.py` y `cluster_sync_engine.py` a `SELF_ENGINE_FILES` en `skills/api-mcp-cli-architect/scripts/interface_engine.py` para evitar falsos positivos sobre literales regex DDL.
+- **Versión del cluster (`2.5.0` → `2.6.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz manteniendo sin cambios las versiones individuales de las skills.
+
 ## [2.5.0] - 2026-11-29
 
 ### Agregado

@@ -6,13 +6,14 @@ This directory hosts the official **Agent Skills** created by **Sentinel Mexico*
 
 ---
 
-## Registered Skills (15 Active Skills)
+## Registered Skills (16 Active Skills)
 
 | Skill | Category | Version | Status | Documentation | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`api-mcp-cli-architect`](api-mcp-cli-architect/README.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](api-mcp-cli-architect/SKILL.md) | Hexagonal transport architect, security-first scaffolder (`--scaffold-suite`/`--scaffold`), and 21-rule protocol auditor (0–100 Risk Score) for REST APIs, MCP servers, and agent-native POSIX CLIs linked to `.agent/backend-ledger.json`. |
 | [`artisan-web-design`](artisan-web-design/README.md) | `diseno` | `1.0.0` | `active` | [`SKILL.md`](artisan-web-design/SKILL.md) | Unified anti-AI-slop web design, art direction, 18 curated archetypes, OKLCH/modern web APIs, 19-signal firewall, and deterministic `--lint` engine. |
 | [`backend-core-governor`](backend-core-governor/README.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](backend-core-governor/SKILL.md) | Deterministic backend core, ORM/SQL data safety, `.env.example` 100% parity, client-secret boundary, anti-mock purge, and `.agent/backend-ledger.json` handshake. |
+| [`db-migration-governor`](db-migration-governor/README.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](db-migration-governor/SKILL.md) | Deterministic schema diffing, 10-rule zero-downtime DDL & data-security firewall, and executable `UP`/`ROLLBACK` SQL compiler across Prisma, Drizzle, Python ORMs, and SQL via `.agent/db-schema-ledger.json`. |
 | [`git-push-governor`](git-push-governor/README.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](git-push-governor/SKILL.md) | Interactive Git push coordinator and idempotent dual-changelog synchronizer (`changelog.md`/`changelog-dev.md`) linked to `.agent/semver-ledger.json`. |
 | [`i18n-governor`](i18n-governor/README.md) | `localizacion` | `2.0.0` | `active` | [`SKILL.md`](i18n-governor/SKILL.md) | Universal i18n governor with primary language + 51-language catalog, `/locale/` normalization, `--scan-hardcoded`, placeholder checks, and 100% parity auditing. |
 | [`project-architect-governor`](project-architect-governor/README.md) | `arquitectura` | `2.0.0` | `active` | [`SKILL.md`](project-architect-governor/SKILL.md) | Multi-device project architect and `grill-me` decision-tree interviewer (`new`/`adaptation`/`integration`, 6 templates, 5 device overlays, automatic `i18n-governor` & `theme-style-governor` handshake). |
