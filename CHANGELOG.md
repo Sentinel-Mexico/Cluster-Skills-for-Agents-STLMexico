@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.20.0] - 2026-11-29 (MINOR)
+
+### Agregado
+- **Documentación Multilingüe en 5 Idiomas (EN / ES / FR / RU / ZH — 95 archivos):**
+  - Creados `57` nuevos espejos traducidos (`README.fr.md`, `README.ru.md`, `README.zh.md`) cubriendo la raíz del repositorio ([`README.fr.md`](README.fr.md), [`README.ru.md`](README.ru.md), [`README.zh.md`](README.zh.md)), el catálogo ([`skills/README.fr.md`](skills/README.fr.md), [`skills/README.ru.md`](skills/README.ru.md), [`skills/README.zh.md`](skills/README.zh.md)) y las 17 skills individuales en `skills/*/`.
+  - Actualizada la barra selectora de 5 idiomas en los `38` archivos `README.md` / `README.es.md` existentes con enlaces localizados consistentes entre idiomas.
+
+### Cambiado
+- **`cluster-sync-governor` (`--verify-bilingual-docs`):** Ampliada la verificación automática en `cluster_sync_engine.py` para auditar paridad de tablas, badges de versión y selectores/enlaces localizados en los 5 idiomas (`95` documentos totales).
+- **Versión del cluster (`2.19.0` → `2.20.0`):** Bump SemVer `minor` propagado en `package.json`, `version.txt`, `catalog.json` y los 5 READMEs raíz.
+
 ## [2.19.0] - 2026-11-29 (MINOR)
 
 ### Agregado

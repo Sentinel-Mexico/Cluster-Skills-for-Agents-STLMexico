@@ -1,13 +1,13 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-2.19.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.20.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Bash](https://img.shields.io/badge/Shell-Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
 [![License](https://img.shields.io/badge/License-MIT-red?style=for-the-badge)](LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Cluster oficial de **Agent Skills** creado por el equipo de **Sentinel México** bajo el estándar abierto [agentskills.io](https://agentskills.io). Este repositorio reúne capacidades deterministas bajo metodología *Code-as-Skill* para diseño web artesanal, arquitectura de contenidos SEO/AEO/GEO, gobernanza de tokens, versionado SemVer 2.0.0, sincronización multi-manifiesto, internacionalización y documentación institucional en más de 30 plataformas de IA.
 
@@ -180,6 +180,7 @@ npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <nomb
 ## Documentación y Changelogs
 
 - **Versión Primaria en Inglés:** [`README.md`](README.md)
+- **Espejos Multilingües:** [`README.fr.md`](README.fr.md) · [`README.ru.md`](README.ru.md) · [`README.zh.md`](README.zh.md)
 - **Índice de Skills:** [`skills/README.es.md`](skills/README.es.md)
 - **Registro y Esquema Maestro:** [`catalog.json`](catalog.json) y [`catalog.schema.json`](catalog.schema.json)
 - **Plantilla Base:** [`templates/skill-template/SKILL.md`](templates/skill-template/SKILL.md)

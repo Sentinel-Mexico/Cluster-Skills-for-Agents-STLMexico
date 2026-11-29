@@ -1,6 +1,6 @@
 # Sentinel Mexico · Skills Catalog
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 This directory hosts the official **Agent Skills** created by **Sentinel Mexico** under the open [agentskills.io](https://agentskills.io/specification) standard. Each skill lives in its own dedicated subdirectory (`skills/<skill-name>/`) and stays synchronized with the master registry [`../catalog.json`](../catalog.json).
 

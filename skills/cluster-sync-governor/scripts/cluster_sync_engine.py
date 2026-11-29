@@ -270,10 +270,36 @@ _TABLE_ROW_RX = re.compile(
     re.MULTILINE,
 )
 _BADGE_VER_RX = re.compile(r"img\.shields\.io/badge/version-([0-9]+\.[0-9]+\.[0-9]+)-")
+SUPPORTED_DOC_LANGS: List[Tuple[str, str]] = [
+    ("en", "README.md"),
+    ("es", "README.es.md"),
+    ("fr", "README.fr.md"),
+    ("ru", "README.ru.md"),
+    ("zh", "README.zh.md"),
+]
+REQUIRED_SWITCHER_TOKENS: Tuple[str, ...] = (
+    "[English](README.md)",
+    "[Español](README.es.md)",
+    "[Français](README.fr.md)",
+    "[Русский](README.ru.md)",
+    "[中文](README.zh.md)",
+)
+
+
+def _check_switcher_bar(text: str, rel_doc: str, errors: List[Dict[str, Any]], skill_id: str | None = None) -> None:
+    missing = [tok for tok in REQUIRED_SWITCHER_TOKENS if tok not in text]
+    if missing:
+        entry: Dict[str, Any] = {
+            "file": rel_doc,
+            "error": f"Incomplete 5-language switcher bar (missing: {', '.join(missing)})",
+        }
+        if skill_id:
+            entry["skill"] = skill_id
+        errors.append(entry)
 
 
 def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
-    """Audits EN/ES README parity, per-skill badge versions, catalog table sync, and Spanish internal links."""
+    """Audits 5-language (EN/ES/FR/RU/ZH) README parity, badges, tables, and localized internal links."""
     discovered = discover_skills(root)
     expected_versions: Dict[str, str] = {
         sk["dir_name"]: (sk.get("version") or "1.0.0") for sk in discovered
@@ -290,21 +316,22 @@ def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
     errors: List[Dict[str, Any]] = []
     checked_files: List[str] = []
 
-    index_specs = [
-        ("README.md", "en"),
-        ("README.es.md", "es"),
-        ("skills/README.md", "en"),
-        ("skills/README.es.md", "es"),
-    ]
-    for rel_path, lang in index_specs:
+    root_files = {fname for _, fname in SUPPORTED_DOC_LANGS}
+    index_specs: List[Tuple[str, str, str]] = []
+    for lang, fname in SUPPORTED_DOC_LANGS:
+        index_specs.append((fname, lang, fname))
+        index_specs.append((f"skills/{fname}", lang, fname))
+
+    for rel_path, lang, doc_fname in index_specs:
         fpath = root / rel_path
         if not fpath.is_file():
             errors.append({"file": rel_path, "error": "Missing required documentation file"})
             continue
         checked_files.append(rel_path)
         text = fpath.read_text(encoding="utf-8", errors="replace")
+        _check_switcher_bar(text, rel_path, errors)
 
-        if rel_path in {"README.md", "README.es.md"} and cluster_version:
+        if rel_path in root_files and cluster_version:
             bm = _BADGE_VER_RX.search(text)
             if not bm:
                 errors.append({"file": rel_path, "error": "Missing cluster version badge"})
@@ -314,22 +341,25 @@ def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
                     "error": f"Cluster badge version '{bm.group(1)}' != catalog cluster.version '{cluster_version}'",
                 })
 
-        if rel_path == "README.es.md":
-            for ln in text.splitlines():
-                if re.search(r"\]\(skills/README\.md\)", ln) and "skills/README.es.md" not in ln:
-                    errors.append({
-                        "file": rel_path,
-                        "error": "Broken bilingual link: references English 'skills/README.md' instead of 'skills/README.es.md'",
-                    })
-                    break
-        if rel_path == "skills/README.es.md":
-            for ln in text.splitlines():
-                if re.search(r"\]\(\.\./README\.md\)", ln) and "../README.es.md" not in ln:
-                    errors.append({
-                        "file": rel_path,
-                        "error": "Broken bilingual link: references English '../README.md' instead of '../README.es.md'",
-                    })
-                    break
+        if lang != "en":
+            localized_skills_index = f"skills/{doc_fname}"
+            localized_root_doc = f"../{doc_fname}"
+            if rel_path == doc_fname:
+                for ln in text.splitlines():
+                    if re.search(r"\]\(skills/README\.md\)", ln) and localized_skills_index not in ln:
+                        errors.append({
+                            "file": rel_path,
+                            "error": f"Broken localized link: references 'skills/README.md' instead of '{localized_skills_index}'",
+                        })
+                        break
+            elif rel_path == localized_skills_index:
+                for ln in text.splitlines():
+                    if re.search(r"\]\(\.\./README\.md\)", ln) and localized_root_doc not in ln:
+                        errors.append({
+                            "file": rel_path,
+                            "error": f"Broken localized link: references '../README.md' instead of '{localized_root_doc}'",
+                        })
+                        break
 
         found_rows: Dict[str, Tuple[str, str]] = {}
         for sid, link_target, row_ver in _TABLE_ROW_RX.findall(text):
@@ -343,12 +373,11 @@ def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
                     "skill": sid,
                     "error": f"Version mismatch in table: found '{row_ver}', expected '{expected_versions[sid]}'",
                 })
-            expected_suffix = "README.es.md" if lang == "es" else "README.md"
-            if not link_target.endswith(expected_suffix):
+            if not link_target.endswith(doc_fname):
                 errors.append({
                     "file": rel_path,
                     "skill": sid,
-                    "error": f"Language link mismatch: '{link_target}' should target '{expected_suffix}'",
+                    "error": f"Language link mismatch: '{link_target}' should target '{doc_fname}'",
                 })
 
         for sid in sorted(expected_versions):
@@ -358,11 +387,11 @@ def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
     for sk in discovered:
         sid = sk["dir_name"]
         auth_ver = expected_versions[sid]
-        for fname in ("README.md", "README.es.md"):
+        for lang, fname in SUPPORTED_DOC_LANGS:
             rel_doc = f"skills/{sid}/{fname}"
             doc_path = root / rel_doc
             if not doc_path.is_file():
-                errors.append({"file": rel_doc, "skill": sid, "error": "Missing bilingual skill README"})
+                errors.append({"file": rel_doc, "skill": sid, "error": f"Missing {lang} skill README"})
                 continue
             checked_files.append(rel_doc)
             doc_text = doc_path.read_text(encoding="utf-8", errors="replace")
@@ -375,16 +404,12 @@ def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
                     "skill": sid,
                     "error": f"Skill badge version '{bm.group(1)}' != SKILL.md '{auth_ver}'",
                 })
-            if "[English](README.md)" not in doc_text or "[Español](README.es.md)" not in doc_text:
-                errors.append({
-                    "file": rel_doc,
-                    "skill": sid,
-                    "error": "Missing '[English](README.md) | [Español](README.es.md)' language switcher",
-                })
+            _check_switcher_bar(doc_text, rel_doc, errors, skill_id=sid)
 
     ok = len(errors) == 0
     return (0 if ok else 1), {
-        "status": "PASSED" if ok else "BILINGUAL_DOC_DRIFT",
+        "status": "PASSED" if ok else "MULTILINGUAL_DOC_DRIFT",
+        "languages": [lang for lang, _ in SUPPORTED_DOC_LANGS],
         "cluster_version": cluster_version,
         "skills_audited": len(discovered),
         "docs_checked": len(checked_files),

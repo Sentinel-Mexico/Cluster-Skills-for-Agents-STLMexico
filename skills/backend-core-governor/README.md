@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-arquitectura-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Deterministic polyglot backend core (16+ languages), selectable `--arch-style` (`hexagonal`, `clean`, `mvc`, `serverless`, `minimal-script`, etc.), environment-contract parity, and domain-service governor (`v1.1.0`) exporting `.agent/backend-ledger.json`.
 

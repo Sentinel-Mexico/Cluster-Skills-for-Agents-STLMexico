@@ -1,13 +1,13 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.19.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.20.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Bash](https://img.shields.io/badge/Shell-Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
 [![License](https://img.shields.io/badge/License-MIT-red?style=for-the-badge)](LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 The official **Sentinel Mexico** Agent Skills Cluster engineered under the open [agentskills.io](https://agentskills.io) specification. This repository provides deterministic, Code-as-Skill agent capabilities for frontend craftsmanship, SEO/AEO/GEO content architecture, token budget governance, SemVer release automation, multi-target version synchronization, i18n parity, and institutional documentation across 30+ AI coding runtimes.
 
@@ -179,7 +179,7 @@ npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <skil
 
 ## Documentation & Changelogs
 
-- **Spanish Mirror:** [`README.es.md`](README.es.md)
+- **Multilingual Mirrors:** [`README.es.md`](README.es.md) · [`README.fr.md`](README.fr.md) · [`README.ru.md`](README.ru.md) · [`README.zh.md`](README.zh.md)
 - **Skills Index:** [`skills/README.md`](skills/README.md)
 - **Machine Registry & Schema:** [`catalog.json`](catalog.json) & [`catalog.schema.json`](catalog.schema.json)
 - **Base Skill Template:** [`templates/skill-template/SKILL.md`](templates/skill-template/SKILL.md)

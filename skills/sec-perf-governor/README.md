@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-seguridad-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Deterministic security auditor, adversarial vulnerability verifier, and runtime performance governor (`v1.0.0`) with additive coverage tracking in `.agent/sec-perf-ledger.json` and human-in-the-loop patch gating.
 

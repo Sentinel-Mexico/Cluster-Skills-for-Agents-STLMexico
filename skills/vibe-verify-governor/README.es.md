@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Compuerta determinista de verificación runtime (`shell=False` + entorno sanitizado), cortafuegos anti-slop, disciplina estricta `ub-mode` (`CRAP < 10`, edición mínima, fuerza de aserciones, `--mutate-check`), TDD políglota (Python, TS/JS, Go, Rust), Smoke Build raíz, E2E flexible (Playwright, Cypress, `--e2e-cmd`) y *circuit breaker* (`v1.4.0`).
 

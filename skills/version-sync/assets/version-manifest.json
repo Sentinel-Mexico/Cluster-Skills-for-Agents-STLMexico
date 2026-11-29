@@ -1,13 +1,16 @@
 {
   "status": "discovered",
   "ground_truth_source": ".agent/semver-ledger.json",
-  "target_version": "2.19.0",
-  "base_version": "2.18.0",
-  "updated_at": "2026-11-29T19:57:59Z",
-  "count": 5,
+  "target_version": "2.20.0",
+  "base_version": "2.19.0",
+  "updated_at": "2026-11-29T20:08:44Z",
+  "count": 8,
   "tracked_files": [
     "README.es.md",
+    "README.fr.md",
     "README.md",
+    "README.ru.md",
+    "README.zh.md",
     "catalog.json",
     "package.json",
     "version.txt"
@@ -19,7 +22,17 @@
         "shield_badge"
       ],
       "detected_versions": [
-        "2.19.0"
+        "2.20.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "README.fr.md",
+      "categories": [
+        "shield_badge"
+      ],
+      "detected_versions": [
+        "2.20.0"
       ],
       "in_sync": true
     },
@@ -29,7 +42,27 @@
         "shield_badge"
       ],
       "detected_versions": [
-        "2.19.0"
+        "2.20.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "README.ru.md",
+      "categories": [
+        "shield_badge"
+      ],
+      "detected_versions": [
+        "2.20.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "README.zh.md",
+      "categories": [
+        "shield_badge"
+      ],
+      "detected_versions": [
+        "2.20.0"
       ],
       "in_sync": true
     },
@@ -39,7 +72,7 @@
         "json_version"
       ],
       "detected_versions": [
-        "2.19.0"
+        "2.20.0"
       ],
       "in_sync": true
     },
@@ -49,7 +82,7 @@
         "json_version"
       ],
       "detected_versions": [
-        "2.19.0"
+        "2.20.0"
       ],
       "in_sync": true
     },
@@ -59,7 +92,7 @@
         "dedicated_plaintext"
       ],
       "detected_versions": [
-        "2.19.0"
+        "2.20.0"
       ],
       "in_sync": true
     }

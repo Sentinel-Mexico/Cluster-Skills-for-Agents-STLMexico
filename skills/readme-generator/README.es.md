@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-documentacion-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Generador políglota de `README.md` de nivel empresarial que resuelve marca, autor y licencia dinámicamente desde `.agent/project-blueprint.json`, `LICENSE` y manifiestos nativos (`v2.1.0`).
 

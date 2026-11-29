@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Gobernador políglota de Versionado Semántico (**SemVer 2.0.0**) y ciclo de vida de releases (`v2.1.0`) con soporte nativo para `pyproject.toml`, `Cargo.toml`, `pubspec.yaml`, `composer.json`, `version.txt` y fallback al ledger sin exigir `package.json`.
 

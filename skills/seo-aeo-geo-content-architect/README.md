@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-contenido-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Search Engine Optimization (**SEO**), Answer Engine Optimization (**AEO**), and Generative Engine Optimization (**GEO**) architect with selectable `--visibility-policy` (`public-growth | selective-ai | private-noindex`), customizable `--tone-profile`, JSON-LD `@graph` validation, and crawler governance (`v1.1.0`).
 

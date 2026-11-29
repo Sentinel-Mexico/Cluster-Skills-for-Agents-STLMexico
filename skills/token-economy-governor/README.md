@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Bidirectional input and output token budget governor (`v1.4.0`) powered by incremental topological indexing, persistent AST symbol & line-span CodeLedger with surgical slicing (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`), SHA-256 quarantined script delegation (`--register-script` / `--delegate-script`), recoverable digests, unslop closures, and cryptographic handoff/resume (`--handoff` / `--resume`).
 

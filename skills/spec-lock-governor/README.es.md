@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Gobernador determinista de congelamiento de funcionalidades, invariantes de contrato AST/políglota, Registro de Decisiones Arquitectónicas (ADRs) y compilador de continuidad entre sesiones (`v1.1.0`) contra amnesia de sesión y regresiones durante vibecoding.
 

@@ -5,7 +5,7 @@
 [![Category](https://img.shields.io/badge/Category-seguridad-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
-> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+> 🌐 **Language / Idioma / Langue / Язык / 语言:** [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Русский](README.ru.md) | [中文](README.zh.md)
 
 Auditor determinista de seguridad, verificador adversarial de vulnerabilidades y gobernador de rendimiento en tiempo de ejecución (`v1.0.0`) con cobertura aditiva en `.agent/sec-perf-ledger.json` y compuerta humana previa a cualquier parche.
 
