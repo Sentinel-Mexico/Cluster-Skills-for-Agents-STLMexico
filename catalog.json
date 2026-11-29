@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.14.0",
+    "version": "2.15.0",
     "language": "es"
   },
   "categories": [
@@ -88,13 +88,13 @@
     {
       "id": "token-economy-governor",
       "name": "Token Economy Governor",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/token-economy-governor",
-      "description": "Gobernador bidireccional de presupuesto de tokens y contexto (v1.3.0): índice topológico O(Delta), matriz DSM, Session CodeLedger anti-relectura, delegación en cuarentena firmada SHA-256 (--list-scripts, --register-script, --delegate-script), handoff/resume criptográfico (--handoff / --resume via .agent/HANDOFF.md), bóveda de recuperación y resumen unslop.",
+      "description": "Gobernador bidireccional de presupuesto de tokens y contexto (v1.4.0): índice topológico O(Delta), matriz DSM, CodeLedger AST persistente con rangos L_start-L_end y slicing quirúrgico de símbolos (--codeledger-sync, --inspect-ledger, --read-symbol), delegación en cuarentena SHA-256 (--register-script, --delegate-script), handoff/resume y resumen unslop.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["token-economy", "topology", "dsm", "context-governance", "script-delegation", "quarantine-gate", "compression", "recovery-vault"],
+      "tags": ["token-economy", "topology", "dsm", "codeledger", "symbol-slicing", "script-delegation", "quarantine-gate", "recovery-vault"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "github-copilot", "windsurf"]
     },
     {

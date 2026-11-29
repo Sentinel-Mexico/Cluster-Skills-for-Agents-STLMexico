@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Token Economy Governor — Deterministic Topology & Bidirectional Compression Engine
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.3.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.4.0)
 
 Subsystems:
 1. O(Delta) Incremental Repository Topology Index (.agent/topology-index.json)
@@ -11,7 +11,7 @@ Subsystems:
 5. Deterministic Instruction & Memory Document Compactor (--shrink-doc)
 6. Persistent Output Syntax Profile Manager (--profile)
 7. Autonomous Git Hook Binder (--bind-hooks)
-8. Session CodeLedger Memory (--record-touch / --session-ledger)
+8. Persistent AST Symbol & Line-Span CodeLedger + Surgical Slicer (--codeledger-sync / --inspect-ledger / --read-symbol / --record-touch / --session-ledger)
 9. Quarantined Local Script Delegation (--list-scripts / --register-script / --delegate-script)
 10. Unslop Turn Diff Summary (--turn-summary)
 11. Cross-Agent Session Handoff & Cryptographic Resume (--handoff / --resume)
@@ -882,95 +882,438 @@ def bind_git_hooks(root: Path, script_path: Path) -> Dict[str, Any]:
     return {"status": "bound", "hooks": bound_hooks}
 
 
+def load_codeledger(root: Path) -> Dict[str, Any]:
+    ledger_path = root / ".agent" / "codeledger.json"
+    default_ledger: Dict[str, Any] = {
+        "schema_version": "1.4.0",
+        "repository": root.name,
+        "updated_at": None,
+        "total_tracked_files": 0,
+        "files": {}
+    }
+    if not ledger_path.exists():
+        legacy = root / ".agent" / "session-codeledger.json"
+        if legacy.exists():
+            try:
+                loaded = json.loads(legacy.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    default_ledger.update(loaded)
+                    default_ledger["schema_version"] = "1.4.0"
+            except Exception:
+                pass
+        return default_ledger
+    try:
+        loaded = json.loads(ledger_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            default_ledger.update(loaded)
+        return default_ledger
+    except Exception:
+        return default_ledger
+
+
+def save_codeledger(root: Path, ledger: Dict[str, Any]) -> Path:
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    ledger["schema_version"] = "1.4.0"
+    ledger["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ledger["total_tracked_files"] = len(ledger.get("files", {}))
+    ledger_path = agent_dir / "codeledger.json"
+    ledger_path.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
+    return ledger_path
+
+
+def extract_file_symbol_spans(content: str, rel_path: str) -> Dict[str, Dict[str, Any]]:
+    """
+    Extracts a deterministic map of symbols (functions, classes, methods, exports)
+    with their exact start_line, end_line, and signature so the agent can slice
+    specific symbols without reading the entire file.
+    """
+    ext = Path(rel_path).suffix.lower()
+    symbols: Dict[str, Dict[str, Any]] = {}
+    lines = content.splitlines()
+    total_lines = len(lines)
+
+    if ext == ".py":
+        try:
+            tree = ast.parse(content, filename=rel_path)
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    args = [a.arg for a in node.args.args]
+                    start_l = getattr(node, "lineno", 1)
+                    end_l = getattr(node, "end_lineno", start_l)
+                    symbols[node.name] = {
+                        "kind": "async_function" if isinstance(node, ast.AsyncFunctionDef) else "function",
+                        "span": f"L{start_l}-L{end_l}",
+                        "start_line": start_l,
+                        "end_line": end_l,
+                        "signature": f"({', '.join(args[:6])})"
+                    }
+                elif isinstance(node, ast.ClassDef):
+                    start_l = getattr(node, "lineno", 1)
+                    end_l = getattr(node, "end_lineno", start_l)
+                    methods = []
+                    for item in node.body:
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            m_start = getattr(item, "lineno", start_l)
+                            m_end = getattr(item, "end_lineno", m_start)
+                            methods.append(f"{item.name}:L{m_start}-L{m_end}")
+                            symbols[f"{node.name}.{item.name}"] = {
+                                "kind": "method",
+                                "span": f"L{m_start}-L{m_end}",
+                                "start_line": m_start,
+                                "end_line": m_end
+                            }
+                    symbols[node.name] = {
+                        "kind": "class",
+                        "span": f"L{start_l}-L{end_l}",
+                        "start_line": start_l,
+                        "end_line": end_l,
+                        "methods": methods[:15]
+                    }
+        except SyntaxError:
+            pass
+        return symbols
+
+    sym_re = re.compile(
+        r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:(?:function|class|interface|type)\s+([A-Za-z_][A-Za-z0-9_]*)|(?:const|let)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|func\s+(?:\([^)]+\)\s*)?([A-Za-z_][A-Za-z0-9_]*)|(?:pub\s+)?(?:async\s+)?(?:fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*))",
+        re.MULTILINE
+    )
+    for m in sym_re.finditer(content):
+        sym_name = m.group(1) or m.group(2) or m.group(3) or m.group(4)
+        if not sym_name:
+            continue
+        start_l = content[:m.start()].count("\n") + 1
+        brace_pos = content.find("{", m.end())
+        end_l = min(total_lines, start_l + 25)
+        if brace_pos != -1 and content[m.end():brace_pos].count("\n") <= 2:
+            depth = 0
+            for idx in range(brace_pos, min(len(content), brace_pos + 20000)):
+                ch = content[idx]
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end_l = content[:idx].count("\n") + 1
+                        break
+        symbols[sym_name] = {
+            "kind": "symbol",
+            "span": f"L{start_l}-L{end_l}",
+            "start_line": start_l,
+            "end_line": end_l
+        }
+
+    return symbols
+
+
+def get_git_changed_line_ranges(root: Path, rel_path: str) -> List[str]:
+    """Extracts compact modified line ranges (e.g. ['L45-L62', 'L110']) from `git diff -U0`."""
+    hunks: List[str] = []
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "-U0", "--", rel_path],
+            cwd=str(root),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                if line.startswith("@@ "):
+                    m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+                    if m:
+                        start_n = int(m.group(1))
+                        count_n = int(m.group(2)) if m.group(2) is not None else 1
+                        end_n = start_n + max(0, count_n - 1)
+                        hunks.append(f"L{start_n}-L{end_n}" if end_n > start_n else f"L{start_n}")
+    except Exception:
+        pass
+    return hunks[:12]
+
+
+def update_codeledger_entry(
+    root: Path,
+    rel_path: str,
+    note: str = "",
+    action: str = "touched"
+) -> Dict[str, Any]:
+    root_resolved = root.resolve()
+    fpath = (root_resolved / rel_path).resolve()
+    try:
+        clean_rel = fpath.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return {"status": "error", "detail": f"Path outside repository root blocked: {rel_path}"}
+
+    if not fpath.exists() or not fpath.is_file():
+        return {"status": "error", "detail": f"File not found: {rel_path}"}
+
+    raw_bytes = fpath.read_bytes()
+    node_sig = hashlib.sha256(raw_bytes).hexdigest()[:16]
+    content = raw_bytes.decode("utf-8", errors="replace")
+    line_count = len(content.splitlines())
+    symbols = extract_file_symbol_spans(content, clean_rel)
+    diff_hunks = get_git_changed_line_ranges(root_resolved, clean_rel)
+
+    ledger = load_codeledger(root_resolved)
+    prev = ledger.get("files", {}).get(clean_rel, {})
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    entry = {
+        "file": clean_rel,
+        "node_sig": node_sig,
+        "line_count": line_count,
+        "last_action": action,
+        "note": note.strip() or prev.get("note") or "Indexed in persistent CodeLedger",
+        "diff_line_ranges": diff_hunks,
+        "symbols_count": len(symbols),
+        "symbols_line_map": {k: v["span"] for k, v in list(symbols.items())[:40]},
+        "symbols_detail": symbols,
+        "touch_count": int(prev.get("touch_count", 0)) + 1,
+        "updated_at": now_iso
+    }
+    ledger.setdefault("files", {})[clean_rel] = entry
+    save_codeledger(root_resolved, ledger)
+    return entry
+
+
+def sync_codeledger_from_git(root: Path) -> Dict[str, Any]:
+    """Automatically synchronizes all git-modified/untracked files and existing tracked files in `.agent/codeledger.json`."""
+    root_resolved = root.resolve()
+    ledger = load_codeledger(root_resolved)
+    candidates: Set[str] = set(ledger.get("files", {}).keys())
+
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain", "-uall"],
+            cwd=str(root_resolved),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                if len(line) < 4:
+                    continue
+                status_code = line[:2]
+                if "D" in status_code:
+                    continue
+                raw_path = line[3:].strip().split(" -> ")[-1].strip('"')
+                rel = Path(raw_path).as_posix()
+                if not rel.startswith((".agent/", ".git/", "node_modules/")):
+                    candidates.add(rel)
+    except Exception:
+        pass
+
+    synced_files: List[str] = []
+    removed_files: List[str] = []
+
+    for rel in sorted(candidates):
+        fpath = root_resolved / rel
+        if not fpath.exists() or not fpath.is_file():
+            if rel in ledger.get("files", {}):
+                del ledger["files"][rel]
+                removed_files.append(rel)
+            continue
+        if fpath.stat().st_size > 1024 * 1024:
+            continue
+
+    if removed_files:
+        save_codeledger(root_resolved, ledger)
+
+    for rel in sorted(candidates):
+        if rel in removed_files:
+            continue
+        fpath = root_resolved / rel
+        if fpath.exists() and fpath.is_file() and fpath.stat().st_size <= 1024 * 1024:
+            update_codeledger_entry(root_resolved, rel, action="git_sync")
+            synced_files.append(rel)
+
+    updated = load_codeledger(root_resolved)
+    return {
+        "status": "codeledger_synced",
+        "ledger_path": ".agent/codeledger.json",
+        "total_tracked_files": updated.get("total_tracked_files", 0),
+        "synced_now": synced_files,
+        "pruned_deleted": removed_files
+    }
+
+
+def inspect_codeledger_file(root: Path, raw_path: str) -> Dict[str, Any]:
+    """
+    Read-Once Cache Guard: tells the agent whether a file's SHA-256 matches `.agent/codeledger.json`
+    so the agent can skip full-file re-reads and use `--read-symbol` instead.
+    """
+    root_resolved = root.resolve()
+    fpath = (root_resolved / raw_path).resolve()
+    try:
+        rel = fpath.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return {"status": "error", "detail": f"Path outside repository root blocked: {raw_path}"}
+
+    if not fpath.exists() or not fpath.is_file():
+        return {"status": "error", "detail": f"File not found: {raw_path}"}
+
+    curr_sig = hashlib.sha256(fpath.read_bytes()).hexdigest()[:16]
+    ledger = load_codeledger(root_resolved)
+    entry = ledger.get("files", {}).get(rel)
+
+    if not entry:
+        entry = update_codeledger_entry(root_resolved, rel, note="Auto-indexed on first inspection", action="inspected")
+        return {
+            "file": rel,
+            "was_previously_indexed": False,
+            "up_to_date": True,
+            "skip_full_read": True,
+            "node_sig": curr_sig,
+            "line_count": entry["line_count"],
+            "note": entry["note"],
+            "diff_line_ranges": entry["diff_line_ranges"],
+            "symbols_line_map": entry["symbols_line_map"],
+            "directive": "File indexed in CodeLedger. Use `--read-symbol <file>:<symbol>` to read specific functions instead of loading the entire file."
+        }
+
+    up_to_date = (entry.get("node_sig") == curr_sig)
+    if (not up_to_date) or ("symbols_line_map" not in entry):
+        entry = update_codeledger_entry(
+            root_resolved,
+            rel,
+            note=entry.get("note", ""),
+            action="re_indexed_on_drift" if not up_to_date else "enriched_from_legacy"
+        )
+
+    return {
+        "file": rel,
+        "was_previously_indexed": True,
+        "up_to_date": up_to_date,
+        "skip_full_read": True,
+        "node_sig": entry["node_sig"],
+        "line_count": entry["line_count"],
+        "note": entry["note"],
+        "diff_line_ranges": entry["diff_line_ranges"],
+        "symbols_line_map": entry["symbols_line_map"],
+        "directive": (
+            "SKIP FULL FILE RE-READ: File is 100% unchanged since last turn. Read only targeted symbols via `--read-symbol`."
+            if up_to_date else
+            "File changed on disk since last turn; symbol line map has been refreshed automatically. Read only modified ranges or symbols."
+        )
+    }
+
+
+def read_surgical_symbol_slice(root: Path, spec: str) -> Dict[str, Any]:
+    """
+    Extracts only the requested symbol or line span (`<file>:<symbol_name>` or `<file>:L10-L45`)
+    with line numbers, avoiding full-file context token burn.
+    """
+    if ":" not in spec:
+        return {"status": "error", "detail": "Format must be `<relative_file>:<symbol_name>` or `<relative_file>:L<start>-L<end>`."}
+
+    raw_file, target_sym = spec.rsplit(":", 1)
+    root_resolved = root.resolve()
+    fpath = (root_resolved / raw_file).resolve()
+    try:
+        rel = fpath.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return {"status": "error", "detail": f"Path outside repository root blocked: {raw_file}"}
+
+    if not fpath.exists() or not fpath.is_file():
+        return {"status": "error", "detail": f"File not found: {raw_file}"}
+
+    content = fpath.read_text(encoding="utf-8", errors="replace")
+    lines = content.splitlines()
+    total_lines = len(lines)
+
+    entry = update_codeledger_entry(root_resolved, rel, action="surgical_read")
+    symbols_detail = entry.get("symbols_detail", {})
+
+    start_l, end_l = 1, min(total_lines, 40)
+    m_range = re.match(r"^L?(\d+)-L?(\d+)$", target_sym.strip(), re.IGNORECASE)
+    if m_range:
+        start_l = max(1, int(m_range.group(1)))
+        end_l = min(total_lines, int(m_range.group(2)))
+    elif target_sym in symbols_detail:
+        start_l = symbols_detail[target_sym]["start_line"]
+        end_l = symbols_detail[target_sym]["end_line"]
+    else:
+        matched_key = next((k for k in symbols_detail if k.lower() == target_sym.lower()), None)
+        if not matched_key:
+            return {
+                "status": "symbol_not_found",
+                "file": rel,
+                "requested_symbol": target_sym,
+                "available_symbols": entry.get("symbols_line_map", {})
+            }
+        start_l = symbols_detail[matched_key]["start_line"]
+        end_l = symbols_detail[matched_key]["end_line"]
+
+    sliced_lines = [
+        f"{ln_num:4d} | {lines[ln_num - 1]}"
+        for ln_num in range(start_l, min(total_lines, end_l) + 1)
+    ]
+    return {
+        "status": "surgical_slice_extracted",
+        "file": rel,
+        "node_sig": entry["node_sig"],
+        "symbol": target_sym,
+        "span": f"L{start_l}-L{end_l}",
+        "total_file_lines": total_lines,
+        "lines_extracted": len(sliced_lines),
+        "token_savings_ratio": f"{round((1 - (len(sliced_lines) / max(1, total_lines))) * 100, 1)}%",
+        "code": "\n".join(sliced_lines)
+    }
+
+
 def record_session_touch(
     root: Path,
     rel_path: str,
     note: str = "",
     action: str = "modified"
 ) -> Dict[str, Any]:
-    """Records a read/modified file touch in `.agent/session-codeledger.json` with SHA-256 node_sig."""
-    target = (root / rel_path).resolve()
-    try:
-        norm_rel = target.relative_to(root.resolve()).as_posix()
-    except ValueError:
-        return {"error": f"Path outside repository root blocked: {rel_path}"}
-
-    if not target.exists() or not target.is_file():
-        return {"error": f"Target file not found: {rel_path}"}
-
-    agent_dir = root / ".agent"
-    agent_dir.mkdir(parents=True, exist_ok=True)
-    ledger_path = agent_dir / "session-codeledger.json"
-
-    ledger: Dict[str, Any] = {
-        "schema_version": "1.1.0",
-        "repository": root.resolve().name,
-        "updated_at": None,
-        "files": {}
-    }
-    if ledger_path.exists():
-        try:
-            loaded = json.loads(ledger_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                ledger.update(loaded)
-        except Exception:
-            pass
-
-    files_map = ledger.setdefault("files", {})
-    node_sig, fsize, _ = compute_node_signature(target)
-    prev_entry = files_map.get(norm_rel)
-    unchanged = bool(prev_entry and prev_entry.get("node_sig") == node_sig)
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    files_map[norm_rel] = {
-        "node_sig": node_sig,
-        "size": fsize,
-        "action": action,
-        "note": note.strip() or (prev_entry.get("note", "") if prev_entry else ""),
-        "touched_at": now_iso
-    }
-    ledger["updated_at"] = now_iso
-    ledger_path.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
-
+    """Records a read/modified file touch in `.agent/codeledger.json` with SHA-256 node_sig & AST symbol spans."""
+    res = update_codeledger_entry(root, rel_path, note=note, action=action)
+    if res.get("status") == "error":
+        return {"error": res["detail"]}
     return {
         "status": "recorded",
-        "file": norm_rel,
-        "node_sig": node_sig,
-        "action": action,
-        "unchanged_since_last_touch": unchanged,
-        "re_read_needed": False,
-        "total_session_files": len(files_map)
+        "ledger_path": ".agent/codeledger.json",
+        "file": res["file"],
+        "node_sig": res["node_sig"],
+        "line_count": res["line_count"],
+        "action": res["last_action"],
+        "note": res["note"],
+        "symbols_count": res["symbols_count"],
+        "symbols_line_map": res["symbols_line_map"],
+        "diff_line_ranges": res["diff_line_ranges"],
+        "re_read_needed": False
     }
 
 
 def read_session_ledger(root: Path) -> Dict[str, Any]:
-    """Audits `.agent/session-codeledger.json` against disk SHA-256 to skip redundant re-reads."""
-    ledger_path = root / ".agent" / "session-codeledger.json"
-    if not ledger_path.exists():
+    """Audits `.agent/codeledger.json` against disk SHA-256 to skip redundant full-file re-reads."""
+    ledger = load_codeledger(root)
+    files_map = ledger.get("files", {})
+    if not files_map:
         return {
             "status": "empty",
+            "ledger_path": ".agent/codeledger.json",
             "total_tracked": 0,
             "fresh_count": 0,
             "stale_count": 0,
             "entries": {}
         }
 
-    try:
-        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
-    except Exception as exc:
-        return {"error": f"Failed to parse session-codeledger.json: {exc}"}
-
     entries_out: Dict[str, Any] = {}
     fresh_count = 0
     stale_count = 0
 
-    for rel_path, meta in sorted(ledger.get("files", {}).items()):
+    for rel_path, meta in sorted(files_map.items()):
         fpath = (root / rel_path).resolve()
         if not fpath.exists() or not fpath.is_file():
             entries_out[rel_path] = {
                 "status": "deleted",
                 "re_read_needed": True,
-                "action": meta.get("action"),
+                "action": meta.get("last_action") or meta.get("action"),
                 "note": meta.get("note", "")
             }
             stale_count += 1
@@ -987,13 +1330,18 @@ def read_session_ledger(root: Path) -> Dict[str, Any]:
             "status": "fresh" if is_fresh else "stale_on_disk",
             "re_read_needed": not is_fresh,
             "node_sig": disk_sig,
-            "action": meta.get("action"),
+            "line_count": meta.get("line_count"),
+            "action": meta.get("last_action") or meta.get("action"),
             "note": meta.get("note", ""),
-            "touched_at": meta.get("touched_at")
+            "symbols_count": meta.get("symbols_count"),
+            "symbols_line_map": meta.get("symbols_line_map", {}),
+            "updated_at": meta.get("updated_at") or meta.get("touched_at")
         }
 
     return {
         "status": "ok",
+        "ledger_path": ".agent/codeledger.json",
+        "schema_version": ledger.get("schema_version", "1.4.0"),
         "updated_at": ledger.get("updated_at"),
         "total_tracked": len(entries_out),
         "fresh_count": fresh_count,
@@ -1479,8 +1827,10 @@ def compile_session_handoff(
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     tree_state = compute_working_tree_signature(root)
 
-    # L1: Session CodeLedger & latest Recovery-Vault pointer
-    codeledger_path = agent_dir / "session-codeledger.json"
+    # L1: Persistent CodeLedger & latest Recovery-Vault pointer
+    codeledger_path = agent_dir / "codeledger.json"
+    if not codeledger_path.exists():
+        codeledger_path = agent_dir / "session-codeledger.json"
     touched_entries: Dict[str, Any] = {}
     if codeledger_path.exists():
         try:
@@ -1672,10 +2022,13 @@ def main() -> int:
     parser.add_argument("--shrink-doc", type=str, help="Compact a Markdown instruction/memory file with recovery-vault backup")
     parser.add_argument("--profile", type=str, help="Get or set output syntax profile (standard|streamlined|telegraphic|atomic|symbolic|status)")
     parser.add_argument("--bind-hooks", action="store_true", help="Bind Git hooks for automatic topology synchronization")
-    parser.add_argument("--record-touch", type=str, help="Record read/modified file touch in .agent/session-codeledger.json")
+    parser.add_argument("--codeledger-sync", action="store_true", help="Synchronize all git-modified and touched files into .agent/codeledger.json with AST symbol line maps")
+    parser.add_argument("--inspect-ledger", type=str, metavar="FILE", help="Inspect a file's CodeLedger entry and symbol line map before reading it whole")
+    parser.add_argument("--read-symbol", type=str, metavar="FILE:SYMBOL", help="Extract only a specific function, class, or Lstart-Lend range from a file")
+    parser.add_argument("--record-touch", type=str, help="Record read/modified file touch in .agent/codeledger.json")
     parser.add_argument("--note", type=str, default="", help="1-line summary note for --record-touch")
     parser.add_argument("--action", choices=["read", "modified"], default="modified", help="Touch type for --record-touch")
-    parser.add_argument("--session-ledger", action="store_true", help="Inspect .agent/session-codeledger.json freshness")
+    parser.add_argument("--session-ledger", action="store_true", help="Inspect .agent/codeledger.json freshness")
     parser.add_argument("--list-scripts", action="store_true", help="List all verified reusable auto-scripts in .agent/auto-scripts-registry.json")
     parser.add_argument("--register-script", type=str, metavar="SCRIPT_PATH", help="Audit and register a script into .agent/auto-scripts/ via Signed Quarantine Gate")
     parser.add_argument("--desc", type=str, default="", help="Description for --register-script")
@@ -1720,6 +2073,20 @@ def main() -> int:
     if args.resume:
         print(json.dumps(resume_from_handoff(root), indent=2))
         return 0
+
+    if args.codeledger_sync:
+        print(json.dumps(sync_codeledger_from_git(root), indent=2))
+        return 0
+
+    if args.inspect_ledger:
+        res = inspect_codeledger_file(root, args.inspect_ledger)
+        print(json.dumps(res, indent=2))
+        return 1 if res.get("status") == "error" else 0
+
+    if args.read_symbol:
+        res = read_surgical_symbol_slice(root, args.read_symbol)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("status") == "surgical_slice_extracted" else 1
 
     if args.record_touch:
         res = record_session_touch(root, args.record_touch, note=args.note, action=args.action)

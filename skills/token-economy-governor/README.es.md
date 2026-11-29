@@ -1,13 +1,13 @@
 # Gobernador de Economía de Tokens (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador bidireccional de presupuesto de tokens (`v1.3.0`) con indexación topológica incremental, memoria CodeLedger anti-relectura, delegación en cuarentena firmada SHA-256 (`--register-script` / `--delegate-script`), bóveda de logs, cierres *unslop* y handoff/resume criptográfico (`--handoff` / `--resume`).
+Gobernador bidireccional de presupuesto de tokens (`v1.4.0`) con indexación topológica incremental, CodeLedger AST persistente con slicing quirúrgico (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`), delegación en cuarentena SHA-256 (`--register-script` / `--delegate-script`), bóveda de logs, cierres *unslop* y handoff/resume criptográfico (`--handoff` / `--resume`).
 
 ---
 
@@ -21,7 +21,7 @@ Gobernador bidireccional de presupuesto de tokens (`v1.3.0`) con indexación top
 
 - **Mapa Topológico Incremental (`--ensure`, `--sync`):** Detecta archivos agregados o modificados por firma de árbol y actualiza dependencias entre símbolos en $O(\Delta)$.
 - **Consultas de Subgrafos (`--query`):** Extrae solo dependencias directas e inversas a profundidad `--depth` alrededor del archivo a editar.
-- **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persiste `node_sig` SHA-256 y notas de 1 línea en `.agent/session-codeledger.json` (`re_read_needed: false` si no hubo cambios).
+- **CodeLedger AST Persistente y Slicing Quirúrgico (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`):** Persiste `node_sig` SHA-256, rangos activos de `git diff` y mapas de líneas por símbolo (`L_start-L_end`) en `.agent/codeledger.json` para leer funciones/clases aisladas sin reabrir archivos completos.
 - **Handoff y Reanudación Criptográfica (`--handoff`, `--resume`):** Compila estado L1/L2/L3 (`<300` tokens) en `.agent/HANDOFF.md` + `.agent/handoff-state.json` redactando credenciales/tokens ABCT y validando `tree_sig` al reanudar.
 - **Delegación en Cuarentena Firmada (`--list-scripts`, `--register-script`, `--delegate-script`):** Audita reglas AST/léxicas (bloqueando red, self-poisoning, `shell=True`, `eval` y plano de control), firma scripts SHA-256 en `.agent/auto-scripts-registry.json`, limpia secretos del entorno y retorna salidas limpias (`<120` tokens).
 - **Cierre *Unslop* y Perfiles (`--turn-summary`, `--profile`):** Emite resúmenes compactos de `git diff --stat` respetando bloques SQL completos (`db-migration-governor`) y tablas de aprobación (`sec-perf-governor`).
@@ -57,10 +57,10 @@ python3 skills/token-economy-governor/scripts/check_update.py --soft
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --ensure
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sync
 
-# 2. Registrar archivo tocado y consultar el CodeLedger antes de releer
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
-  --record-touch src/app.py --action read --note "Middleware auth verificado"
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
+# 2. Sincronizar CodeLedger, inspeccionar entrada y extraer un símbolo aislado
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --codeledger-sync
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --inspect-ledger src/app.py
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --read-symbol src/app.py:verify_token
 
 # 3. Consultar, registrar en cuarentena, delegar macro y obtener resumen unslop
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --list-scripts

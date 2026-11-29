@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.15.0] - 2026-11-29
+
+### Agregado
+- **`token-economy-governor` (`1.3.0` → `1.4.0`)**: Motor determinista completo de **Persistent CodeLedger & Surgical Symbol Slicer** en `.agent/codeledger.json` (100% Python 3.10+ stdlib):
+  - **Indexación AST y Políglota (`--codeledger-sync` y `--inspect-ledger <FILE>`)**: Registra `node_sig` SHA-256 de 16 caracteres, rangos de líneas activos vía `git diff -U0`, notas arquitectónicas (`--record-touch`) y mapa exacto de rangos `L_start-L_end` por función/clase/método (AST Python + extractor balanceado TS/JS/Go/Rust/Sh), con guardia anti-relectura y migración automática desde `.agent/session-codeledger.json`.
+  - **Extractor Quirúrgico de Símbolos (`--read-symbol <FILE>:<SYMBOL|Lstart-Lend>`)**: Extrae únicamente la función, clase, método o rango de líneas solicitado con numeración y métrica `token_savings_ratio` (>90% de ahorro en archivos extensos).
+
+### Cambiado
+- **Contrato y documentación bilingüe de `token-economy-governor`**: Sección 1.5 actualizada en `SKILL.md`, `LOCAL_VERSION = "1.4.0"` en `scripts/check_update.py`, lectura dual en `compile_session_handoff()`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.14.0` → `2.15.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.14.0] - 2026-11-29
 
 ### Agregado
@@ -15,6 +26,17 @@ y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/
 ### Cambiado
 - **Contrato y documentación bilingüe de `token-economy-governor`**: Protocolo formal de 3 pasos en la sección 1.6 de `SKILL.md`, actualizada `LOCAL_VERSION = "1.3.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
 - **Versión del cluster (`2.13.0` → `2.14.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
+## [2.13.0] - 2026-11-29
+
+### Agregado
+- **`vibe-verify-governor` (`1.1.0` → `1.2.0`)**: Absorción determinista de las capacidades de `tdd-qa-governor` dentro de `verify_engine.py` (100% Python 3.10+ stdlib):
+  - **Ciclo TDD y Scaffolding de Pruebas Unitarias (`--audit-tdd` y `--scaffold-test <FILE>`)**: Audita el emparejamiento entre módulos de producción y archivos de prueba (`test_<name>.py`, `<name>.test.ts`, `<name>.spec.tsx`) más cobertura de símbolos públicos (`TDD_PAIRING_GAP`), y genera stubs deterministas `unittest` o `vitest`.
+  - **Root-Deployable Smoke Build (`--smoke-build`) y Playwright E2E (`--scaffold-e2e`, `--e2e`)**: Ejecuta compilaciones y builds desde la raíz `/` (`npx tsc --noEmit` + `npm run build` / `validate-skills.sh` / Cargo / Go / `compileall`) y pruebas Playwright E2E atrapando `console.error`, `pageerror` y HTTP `>= 500`, archivando salidas en `.agent/recovery-vault/` e integrándose al *Circuit Breaker* mediante `--verify --smoke-build --audit-tdd --e2e`.
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `vibe-verify-governor`**: Añadido Stage 2.6 y tabla CLI en `SKILL.md`, actualizada `LOCAL_VERSION = "1.2.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/vibe-verify-governor/README.md`, `skills/vibe-verify-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.12.0` → `2.13.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
 
 ## [2.13.0] - 2026-11-29
 
@@ -38,6 +60,28 @@ y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/
 - **Especificación, presets y documentación bilingüe de `theme-style-governor`**: Incorporado el Invariante 6 en `SKILL.md`, secciones 4 y 5 en `references/REFERENCE.md`, versión `"2.1.0"` en `assets/themes-presets.json`, `scripts/check_update.py`, `catalog.json`, `skills/theme-style-governor/README.md`, `skills/theme-style-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
 - **Versión del cluster (`2.11.0` → `2.12.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
 
+## [2.12.0] - 2026-11-29
+
+### Agregado
+- **`theme-style-governor` (`2.0.0` → `2.1.0`)**: Escudo de fluidez UX a 60fps y Zero-CLS 100% agnóstico a librería UI y dirección estética (sin imponer Material Design ni lenguajes visuales fijos):
+  - **Tokens de Física 60fps y Escudo Anti-Glitch (`tokens/motion-elevation.json` & `utilities/animations.css`)**: Añadidos tokens universales (`duration.smooth: 280ms`, `duration.slow: 350ms`, `easing.out`, `easing.in`, `scale.press: 0.97`, `scale.hover_subtle: 1.015`) y utilidades regeneradas en cada `--compile` (`.gpu-layer`, `.motion-enter` con `@starting-style`, respuesta táctil `.btn:active`/`.press-scale:active`, `.skeleton-box` + `@keyframes sentinel-shimmer` con `contain: layout paint` y `@media (prefers-reduced-motion: reduce)`).
+  - **Escáner Determinista 60fps (`--scan-motion`, integrado en `--audit`)**: Detecta `transition_all_glitch`, `non_compositor_layout_animation`, `sluggish_transition_duration`, `robotic_linear_spatial_easing` y `unreserved_image_cls_pop_in`.
+
+### Cambiado
+- **Especificación, presets y documentación bilingüe de `theme-style-governor`**: Incorporado el Invariante 6 en `SKILL.md`, secciones 4 y 5 en `references/REFERENCE.md`, versión `"2.1.0"` en `assets/themes-presets.json`, `scripts/check_update.py`, `catalog.json`, `skills/theme-style-governor/README.md`, `skills/theme-style-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.11.0` → `2.12.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
+## [2.11.0] - 2026-11-29
+
+### Agregado
+- **`vibe-verify-governor` (`1.0.0` → `1.1.0`)**: Auditoría determinista de código limpio, complejidad ciclomática, índice CRAP y duplicación DRY integrada en el flujo de verificación:
+  - **Clean Code & CRAP < 10 Gate (`--audit-clean` y `--verify --audit-clean`)**: Calcula complejidad ciclomática de McCabe (`CC <= 10`), índice `CRAP < 10` con detección heurística de pruebas (`detect_repo_test_mentions`), profundidad de anidamiento (`> 4`), longitud de función (`> 65` líneas), aridad de parámetros (`> 6`) y código inalcanzable (`DEAD_UNREACHABLE_CODE`) vía AST en Python y análisis léxico políglota (TS/JS/Go/Rust).
+  - **Detector DRY (`DRY_DUPLICATE_CODE_BLOCK`)**: Identifica bloques duplicados de 8 líneas normalizadas por ventana deslizante sin dependencias externas (100% Python 3.10+ stdlib).
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `vibe-verify-governor`**: Actualizada `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/vibe-verify-governor/README.md`, `skills/vibe-verify-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.10.0` → `2.11.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.11.0] - 2026-11-29
 
 ### Agregado
@@ -59,6 +103,28 @@ y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/
 ### Cambiado
 - **Compuerta y documentación bilingüe de `token-economy-governor`**: Actualizada `LOCAL_VERSION = "1.2.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
 - **Versión del cluster (`2.9.0` → `2.10.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
+## [2.10.0] - 2026-11-29
+
+### Agregado
+- **`token-economy-governor` (`1.1.0` → `1.2.0`)**: Compilador determinista de relevo entre sesiones y reanudación criptográfica por agotamiento de cuota o ventana de contexto:
+  - **Cross-Agent Handoff Compiler (`--handoff`)**: Genera `.agent/HANDOFF.md` (`<300` tokens) y `.agent/handoff-state.json` consolidando jerarquía `L1` (`session-codeledger.json` + último puntero `.agent/recovery-vault/`), `L2` (estado de compuertas `.agent/*-ledger.json`) y `L3` (ADRs `ACCEPTED` y `feature_locks`), con redacción automática de credenciales y tokens ABCT (`stl_agt_*`, `stl_*`, `Bearer`, `ghp_*`, `sk-*` → `[REDACTED_CREDENTIAL]`).
+  - **Cryptographic Resume & Drift Detector (`--resume`)**: Calcula y verifica `tree_sig` (`HEAD` + archivos modificados/no rastreados) al iniciar una nueva sesión o cambiar de runtime, alertando si hubo cambios manuales externos fuera de sesión.
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `token-economy-governor`**: Actualizada `LOCAL_VERSION = "1.2.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.9.0` → `2.10.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
+## [2.9.0] - 2026-11-29
+
+### Agregado
+- **`api-mcp-cli-architect` (`1.0.0` → `1.1.0`)**: Nuevas capacidades deterministas para consulta externa segura y descubrimiento de capacidades MCP:
+  - **Enrutamiento y Sanitización de Documentación Externa (`--reach-doc`)**: Bloqueo SSRF (`localhost`, `127.0.0.1`, `169.254.169.254`, rangos privados), prioridad `.md` / `/llms.txt`, soporte de token ABCT en `docs.bysentinel.dev` (`--abct-token` / `SENTINEL_ABCT_TOKEN`), eliminación de scripts/estilos/comentarios HTML/Unicode RTL y neutralización de *Indirect Prompt Injection* (`[REDACTED_PROMPT_INJECTION_VECTOR]`) con respaldo en `.agent/recovery-vault/reach-<hash>.md`.
+  - **Descubrimiento Guiado de Clientes MCP Faltantes (`--check-mcp-reach --intent`)**: Inspección de `.mcp.json` y emisión de 6 arquetipos `SAFE_MCP_ARCHETYPES` pre-blindados (`@pinned`, sin `sh -c`, secretos vía `${ENV_VAR}`).
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `api-mcp-cli-architect`**: Actualizada `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/api-mcp-cli-architect/README.md`, `skills/api-mcp-cli-architect/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.8.0` → `2.9.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
 
 ## [2.9.0] - 2026-11-29
 

@@ -1,11 +1,11 @@
 ---
 name: token-economy-governor
-description: Bidirectional token and context budget governor. Builds and incrementally patches a repository topology mind map (.agent/TOPOLOGY_MATRIX.md and .agent/topology-index.json) showing every file, its symbols, purpose, and exact cross-file connections, while enforcing high-density output syntax, recoverable command-output digesting, instruction-file compaction, quarantined local-script delegation (.agent/auto-scripts/) for mechanical/batch tasks, session codeledger tracking, and cross-agent handoff compilation (--handoff / --resume) via .agent/HANDOFF.md. ALWAYS activate first to minimize input and output token consumption when exploring, modifying, expanding, or testing any codebase.
+description: Bidirectional token and context budget governor building a repository topology mind map (.agent/TOPOLOGY_MATRIX.md), enforcing high-density output syntax, recoverable log digests, instruction compaction, quarantined local-script delegation (.agent/auto-scripts/), persistent AST symbol & line-span codeledger (.agent/codeledger.json) with surgical symbol slicing (--read-symbol) to eliminate redundant full-file re-reads, and cross-agent handoff compilation (--handoff / --resume). ALWAYS activate first.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf
 metadata:
   author: Sentinel Mexico
-  version: "1.3.0"
+  version: "1.4.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/token-economy-governor"
   category: context-and-token-governance
@@ -67,18 +67,24 @@ Whenever you create, edit, move, or delete files in the repository:
    ```
 2. Confirm `"broken_links": []` in the JSON verdict. If any internal import broke due to your changes, fix it and re-run `--sync`.
 
-### 1.5 Session CodeLedger (`--record-touch` & `--session-ledger`)
-Eliminate redundant file re-reads during multi-turn sessions by maintaining `.agent/session-codeledger.json`:
-- Whenever you inspect or edit a file, record a 1-line technical note:
-  ```bash
-  python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
-    --record-touch <rel_path> --action <read|modified> --note "<1-line state summary>"
-  ```
-- Before opening a previously touched file with `Read`, inspect `--session-ledger`:
-  ```bash
-  python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
-  ```
-- If the file's SHA-256 `node_sig` on disk matches the ledger (`"re_read_needed": false`), **do not re-read the file**; rely on the recorded summary.
+### 1.5 Persistent CodeLedger & Surgical Symbol Slicing (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`)
+Eliminate redundant full-file re-reads across turns and sessions by maintaining `.agent/codeledger.json`:
+1. **Sync CodeLedger After Every Edit or Turn (`--codeledger-sync`):**
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . --codeledger-sync
+   ```
+   Indexes all git-modified and touched files into `.agent/codeledger.json` with each file's 16-char SHA-256 `node_sig`, active `git diff` line spans, architectural notes (`--record-touch <file> --note "..."`), and exact symbol-to-line map (`functionName: L24-L68`).
+2. **Never Re-Read Unchanged Files Whole (`--inspect-ledger <file>`):**
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . --inspect-ledger <relative/path/to/file>
+   ```
+   If `"up_to_date": true` (`node_sig` matches disk), **do NOT read the entire file**. Use the returned `symbols_line_map` to inspect only the specific symbol you need (or call `--session-ledger` for a full-workspace overview).
+3. **Surgical Symbol Slicing (`--read-symbol <file>:<symbol>`):**
+   Load a single function, class, method, or `L<start>-L<end>` span with line numbers instead of burning tokens on entire multi-hundred-line files:
+   ```bash
+   python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+     --read-symbol src/services/auth.py:verify_token
+   ```
 
 ### 1.6 Quarantined Local-Script Delegation (`.agent/auto-scripts/` 3-Step Protocol)
 1. **Lookup Reusable Auto-Scripts First (`--list-scripts`):**

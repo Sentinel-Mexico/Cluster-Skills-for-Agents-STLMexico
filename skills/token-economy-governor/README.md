@@ -1,13 +1,13 @@
 # Token Economy Governor (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Bidirectional input and output token budget governor (`v1.3.0`) powered by incremental topological indexing, session CodeLedger memory, SHA-256 quarantined script delegation (`--register-script` / `--delegate-script`), recoverable digests, unslop closures, and cryptographic handoff/resume (`--handoff` / `--resume`).
+Bidirectional input and output token budget governor (`v1.4.0`) powered by incremental topological indexing, persistent AST symbol & line-span CodeLedger with surgical slicing (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`), SHA-256 quarantined script delegation (`--register-script` / `--delegate-script`), recoverable digests, unslop closures, and cryptographic handoff/resume (`--handoff` / `--resume`).
 
 ---
 
@@ -21,7 +21,7 @@ Bidirectional input and output token budget governor (`v1.3.0`) powered by incre
 
 - **Incremental Topology Mind Map (`--ensure`, `--sync`):** Detects modified files via fast content/tree signatures and updates cross-file symbol dependency maps in $O(\Delta)$.
 - **Targeted Subgraph Querying (`--query`):** Extracts only direct callers/callees at controlled `--depth` around a target file before editing.
-- **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persists SHA-256 `node_sig` and 1-line state notes in `.agent/session-codeledger.json` (`re_read_needed: false` when unchanged).
+- **Persistent AST CodeLedger & Surgical Symbol Slicing (`--codeledger-sync`, `--inspect-ledger`, `--read-symbol`):** Persists SHA-256 `node_sig`, active git diff hunks, and AST/polyglot symbol line maps (`L_start-L_end`) in `.agent/codeledger.json` so agents extract individual functions/classes instead of re-reading entire files.
 - **Cross-Agent Handoff & Cryptographic Resume (`--handoff`, `--resume`):** Compiles `<300`-token L1/L2/L3 state into `.agent/HANDOFF.md` + `.agent/handoff-state.json` (redacting credentials/ABCT tokens) and verifies `tree_sig` on next-session bootstrap.
 - **Quarantined Local-Script Delegation (`--list-scripts`, `--register-script`, `--delegate-script`):** Audits AST/lexical security rules (blocking network egress, self-poisoning banners, `shell=True`, `eval`, control-plane tampering), signs scripts with SHA-256 in `.agent/auto-scripts-registry.json`, strips ambient secrets, and returns `<120`-token clean payloads.
 - **Unslop Turn Closure & Profiles (`--turn-summary`, `--profile`):** Emits compact `git diff --stat` JSON verdicts while preserving `db-migration-governor` SQL blocks and `sec-perf-governor` approval tables (`Clarity Override`).
@@ -57,10 +57,10 @@ python3 skills/token-economy-governor/scripts/check_update.py --soft
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --ensure
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sync
 
-# 2. Record file touch & check session CodeLedger before re-reading files
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
-  --record-touch src/app.py --action read --note "Auth middleware verified"
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
+# 2. Sync CodeLedger, inspect untouched entry & slice a single symbol
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --codeledger-sync
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --inspect-ledger src/app.py
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --read-symbol src/app.py:verify_token
 
 # 3. Lookup, quarantine-register & delegate batch script + emit unslop turn summary
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --list-scripts

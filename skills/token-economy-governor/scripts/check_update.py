@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 SKILL_NAME = "token-economy-governor"
-LOCAL_VERSION = "1.3.0"
+LOCAL_VERSION = "1.4.0"
 REMOTE_CATALOG_URL = (
     "https://raw.githubusercontent.com/Sentinel-Mexico/"
     "Cluster-Skills-for-Agents-STLMexico/main/catalog.json"
