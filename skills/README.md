@@ -1,34 +1,73 @@
-# Sentinel Mexico · Skills Directory
+# Sentinel México · Catálogo de Skills
 
-This directory contains the production agent skills catalog. Each skill resides in its own isolated subdirectory conforming to the [agentskills.io](https://agentskills.io/specification) open standard.
-
-## Canonical Skills Directory
-
-| Skill | Category | Version | Description |
-| :--- | :--- | :--- | :--- |
-| [`project-init`](project-init/SKILL.md) | Scaffolding | `1.2.0` | Deterministic monorepo/polyrepo generator with Run-Once Lockfile and bootstrap whitelist guard. |
-| [`semver-governor`](semver-governor/SKILL.md) | Governance | `1.0.0` | Atomic SemVer manager with `--diff-stat` analysis and production milestone enforcement ($\ge 1.0.0$). |
-| [`git-push-governor`](git-push-governor/SKILL.md) | Release | `1.1.0` | Interactive push coordinator and dual changelog synchronizer (`dev` vs. `main`). |
-| [`i18n-governor`](i18n-governor/SKILL.md) | Localization | `1.0.0` | Multi-domain translation crawler, 100% key parity auditor, and token-diff patch injector. |
-| [`version-sync`](version-sync/SKILL.md) | Automation | `1.1.0` | Universal version synchronizer scanning plaintext files, UI components, manifests, and documentation badges. |
-| [`readme-generator`](readme-generator/SKILL.md) | Documentation | `1.1.0` | Institutional README generator with 5-change cadence, Shields.io badges, and sanitized directory tree. |
-| [`sec-optimizer`](sec-optimizer/SKILL.md) | Security & Performance | `1.0.0` | Static code vulnerability auditor (CWE/OWASP) and runtime optimizer with Aesthetic Protection Invariant. |
-| [`test-qa-runner`](test-qa-runner/SKILL.md) | Quality Assurance | `1.0.0` | Automated test runner and Pre-Commit Quality Gate with multi-ecosystem auto-detection and token-efficient triage. |
-| [`cluster-sync`](cluster-sync/SKILL.md) | Synchronization | `1.0.0` | Audits all installed agent skills against the remote GitHub catalog and synchronizes them in batch. |
+Este directorio aloja las skills desarrolladas por el equipo de **Sentinel México** bajo el estándar abierto [agentskills.io](https://agentskills.io/specification). Cada skill vive en su propia subcarpeta (`skills/<nombre-skill>/`) y debe mantenerse sincronizada con el registro maestro [`../catalog.json`](../catalog.json).
 
 ---
 
-## Directory Structure
+## Skills registradas
+
+| Skill | Categoría | Versión | Estado | Descripción |
+| :--- | :--- | :--- | :--- | :--- |
+| [`artisan-web-design`](artisan-web-design/SKILL.md) | `diseno` | `1.0.0` | `active` | Super-skill unificada de diseño web anti-AI-slop, dirección de arte, cortafuegos de 19 señales, contratos `DESIGN.md`/`PRODUCT.md`, APIs web modernas y auditoría determinista. |
+| [`semver-governor`](semver-governor/SKILL.md) | `gobernanza` | `2.0.0` | `active` | Gobernador políglota SemVer 2.0.0 con análisis heurístico de impacto en `git diff`, hito de producción (`>= 1.0.0`), ledger anti-inflación y rollback atómico. |
+| [`seo-aeo-geo-content-architect`](seo-aeo-geo-content-architect/SKILL.md) | `contenido` | `1.0.0` | `active` | Arquitecto de contenidos para SEO, AEO y GEO con chunking RAG, tácticas GEO-bench, E-E-A-T 2.0, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
+| [`token-economy-governor`](token-economy-governor/SKILL.md) | `gobernanza` | `1.0.0` | `active` | Gobernador bidireccional de tokens: mapa topológico incremental DSM (`.agent/TOPOLOGY_MATRIX.md`), bóveda de recuperación, compactación de documentos y sintaxis telegráfica de salida. |
+
+---
+
+## Categorías disponibles
+
+Las categorías válidas están definidas en [`../catalog.json`](../catalog.json):
+
+| ID (`category`) | Nombre | Propósito |
+| :--- | :--- | :--- |
+| `arquitectura` | Arquitectura | Arquitectura y scaffolding de proyectos |
+| `automatizacion` | Automatización | Automatización de flujos y tareas repetitivas |
+| `calidad` | Calidad | Pruebas, QA, linting y revisión de código |
+| `contenido` | Contenido, SEO/AEO y GEO | Arquitectura de contenidos, posicionamiento orgánico, motores de respuesta y citabilidad en LLMs |
+| `diseno` | Diseño y Frontend | Dirección de arte, sistemas de diseño, UI artesanal y plataforma web moderna |
+| `documentacion` | Documentación | Documentación técnica, changelogs y guías |
+| `gobernanza` | Gobernanza | Estándares, versionado, Git y cumplimiento interno |
+| `operaciones` | Operaciones | DevOps, despliegue, observabilidad e infraestructura |
+| `seguridad` | Seguridad | Auditoría, endurecimiento y buenas prácticas de seguridad |
+
+---
+
+## Estructura de una skill
 
 ```text
-skills/<skill-name>/
-├── SKILL.md                 # Canonical instructions & YAML frontmatter (<500 lines)
-├── scripts/                 # Deterministic executable scripts (Code-as-Skill)
-├── references/              # Progressive disclosure reference manuals
-└── assets/                  # Static templates, schemas, and media
+skills/<nombre-skill>/
+├── SKILL.md           # Obligatorio: contrato YAML y flujo de ejecución (<500 líneas)
+├── scripts/           # Opcional: scripts deterministas (Python, Bash, Node.js)
+├── references/        # Opcional: manuales y referencias cargadas bajo demanda
+└── assets/            # Opcional: plantillas, esquemas JSON o recursos estáticos
 ```
 
-To create a new skill, copy `templates/skill-template/`:
-```bash
-cp -r templates/skill-template skills/<my-skill-name>
-```
+---
+
+## Cómo agregar una nueva skill
+
+1. Copia la plantilla base a un nuevo directorio en `kebab-case`:
+   ```bash
+   cp -r templates/skill-template skills/<nombre-skill>
+   ```
+2. Edita `skills/<nombre-skill>/SKILL.md`:
+   - Asegura que `name` en el frontmatter coincida exactamente con `<nombre-skill>`.
+   - Define `description` como contrato claro de activación (qué hace y cuándo usarla).
+   - Mantén el cuerpo por debajo de 500 líneas.
+3. Registra la skill en [`../catalog.json`](../catalog.json) dentro del arreglo `"skills"` siguiendo el esquema [`../catalog.schema.json`](../catalog.schema.json):
+   ```json
+   {
+     "id": "<nombre-skill>",
+     "name": "<Nombre legible>",
+     "version": "0.1.0",
+     "category": "automatizacion",
+     "status": "active",
+     "path": "skills/<nombre-skill>",
+     "description": "Describe qué ejecuta la skill y cuándo debe activarla el agente.",
+     "authors": ["Sentinel México"],
+     "tags": ["ejemplo"],
+     "runtimes": ["antigravity", "claude-code", "cursor"]
+   }
+   ```
+4. Agrega la fila correspondiente en la tabla **Skills registradas** de este archivo.

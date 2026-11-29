@@ -1,44 +1,42 @@
 ---
 name: skill-template
-description: "Canonical template for Sentinel Mexico Agent Skills compliant with agentskills.io standard. Use this template when creating new agent skills."
+description: "Plantilla base para skills del equipo de Sentinel México bajo el estándar agentskills.io. Úsala como punto de partida al crear una nueva skill."
 license: MIT
 compatibility: Universal
 metadata:
-  author: "Sentinel Mexico"
+  author: "Sentinel México"
+  team: "Equipo Sentinel México"
   version: "0.1.0"
+  category: "automatizacion"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
-  skill-origin: "templates/skill-template"
 allowed-tools: Bash Read
 ---
 
-# Skill Template
+# <Nombre de la Skill>
 
-## Overview
-Concise overview of what this skill accomplishes and its execution criteria.
+## Objetivo
+Describe en 2 o 3 líneas qué problema resuelve esta skill, qué resultado produce y cuál es su criterio de éxito.
 
-## Stage 0: Version Freshness Gate (Optional Update)
-Before executing procedural logic, run:
-```bash
-python3 scripts/check_update.py
-```
+## Cuándo activarla
+- Lista las situaciones concretas en las que el agente debe cargar y ejecutar esta skill.
+- Incluye palabras clave o flujos del equipo de Sentinel México que disparan su uso.
 
-If the script returns `update_available: true`, halt execution and prompt the user:
-> "⚠️ Se detectó una nueva versión de la skill `<skill-name>` (v<latest_version> disponible, v<current_version> instalada). ¿Deseas actualizar antes de continuar? [S/N]"
+## Requisitos previos
+- Herramientas, binarios o archivos que deben existir antes de iniciar (por ejemplo: `git`, `python3`, `package.json`).
+- Variables de entorno o permisos necesarios (sin incluir credenciales reales).
 
-If the user responds 'S' (Yes):
-- If installed via symlink: run `git pull` in the cluster repository.
-- If installed as standalone/copy: execute:
-  `npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <skill-name> --agent <active-agent> --force`
-If the user responds 'N' (No), proceed immediately to Stage 1.
+## Flujo de ejecución
+1. **Inspección inicial**: Verifica el estado del entorno y confirma los archivos de entrada.
+2. **Ejecución principal**: Detalla los pasos ordenados que debe seguir el agente o invoca los scripts deterministas en `scripts/`.
+3. **Validación de salida**: Comprueba que los resultados cumplan el criterio de éxito antes de responder al usuario.
 
-## Workflow & Procedural Core
-Step-by-step instructions for the agent when executing this skill:
+## Reglas y guardrails
+- Mantén el archivo `SKILL.md` por debajo de 500 líneas para optimizar el consumo de contexto.
+- Nunca incluyas secretos, tokens ni rutas personales hardcodeadas.
+- Si una verificación falla, reporta la causa exacta y detén cambios destructivos.
 
-1. **Prerequisites Check**: Validate environment state and required tools.
-2. **Execute Deterministic Scripts**: Use helper scripts in `scripts/` rather than multi-turn LLM reasoning loops.
-3. **Analyze and Respond**: Formulate structured response.
-
-## Guardrails & Verification
-- Ensure `SKILL.md` body does not exceed 500 lines / 5,000 tokens.
-- Offload long documentation, schemas, and troubleshooting guides to `references/`.
-- Ensure non-zero exit codes in scripts are surfaced clearly.
+## Recursos adicionales
+Si la skill crece, distribuye el contenido pesado usando divulgación progresiva:
+- `scripts/`: lógica repetitiva o determinista que no conviene resolver en múltiples turnos del LLM.
+- `references/`: guías extensas, tablas o documentación consultada solo bajo demanda.
+- `assets/`: plantillas, esquemas JSON o recursos estáticos reutilizables.

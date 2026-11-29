@@ -1,161 +1,127 @@
 #!/usr/bin/env python3
 """
-Sentinel Mexico · Skill Update Check Gate (Deterministic Engine)
-Standard: agentskills.io
-Zero external dependencies (Python 3 standard library only).
+Deterministic Update Check Gate for Sentinel Mexico Skills.
+Checks remote SKILL.md version on GitHub with a 24-hour local cache.
 """
-
-import os
-import sys
+import argparse
 import json
 import re
+import sys
 import time
 import urllib.request
-import urllib.error
+from pathlib import Path
 
 CACHE_TTL_SECONDS = 86400  # 24 hours
-DEFAULT_REPO = "Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
-HTTP_TIMEOUT_SECONDS = 2.0
+RAW_BASE_URL = "https://raw.githubusercontent.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico/main"
 
 
-def parse_semver(v_str: str):
-    """Extract integer tuple for semver comparison e.g. '1.2.3' -> (1, 2, 3)."""
-    if not v_str:
-        return (0, 0, 0)
-    nums = re.findall(r"\d+", v_str)
-    return tuple(int(x) for x in nums) if nums else (0, 0, 0)
+def parse_frontmatter(text: str) -> dict:
+    match = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
+    if not match:
+        return {}
+    block = match.group(1)
+    data = {}
+    ver_match = re.search(r'version:\s*["\']?([0-9]+\.[0-9]+\.[0-9]+[^"\'\s]*)["\']?', block)
+    origin_match = re.search(r'skill-origin:\s*["\']?([^"\'\n]+)["\']?', block)
+    name_match = re.search(r'^name:\s*["\']?([^"\'\n]+)["\']?', block, re.MULTILINE)
+    if ver_match:
+        data["version"] = ver_match.group(1).strip()
+    if origin_match:
+        data["skill_origin"] = origin_match.group(1).strip()
+    if name_match:
+        data["name"] = name_match.group(1).strip()
+    return data
 
 
-def extract_skill_metadata(skill_md_path: str):
-    """Extract name, version, and skill-origin from local SKILL.md frontmatter."""
-    metadata = {
-        "name": "",
-        "version": "1.0.0",
-        "origin": "",
-        "repository": DEFAULT_REPO,
-    }
-    if not os.path.isfile(skill_md_path):
-        return metadata
-
-    try:
-        with open(skill_md_path, "r", encoding="utf-8", errors="ignore") as f:
-            content = f.read(4096)  # Frontmatter is at top
-
-        # Extract name
-        name_m = re.search(r"^name:\s*([^\s\n\r]+)", content, re.MULTILINE)
-        if name_m:
-            metadata["name"] = name_m.group(1).strip("'\"")
-
-        # Extract version
-        ver_m = re.search(r"^\s*version:\s*[\"']?([0-9A-Za-z\.\-\+]+)[\"']?", content, re.MULTILINE)
-        if ver_m:
-            metadata["version"] = ver_m.group(1).strip()
-
-        # Extract skill-origin
-        origin_m = re.search(r"^\s*skill-origin:\s*[\"']?([^\"'\n\r]+)[\"']?", content, re.MULTILINE)
-        if origin_m:
-            metadata["origin"] = origin_m.group(1).strip()
-
-        # Extract repository
-        repo_m = re.search(r"^\s*repository:\s*[\"']?([^\"'\n\r]+)[\"']?", content, re.MULTILINE)
-        if repo_m:
-            metadata["repository"] = repo_m.group(1).strip()
-    except Exception:
-        pass
-
-    return metadata
+def version_tuple(v: str) -> tuple:
+    clean = v.split("-")[0].split("+")[0]
+    parts = [int(x) if x.isdigit() else 0 for x in clean.split(".")]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts[:3])
 
 
-def save_cache(cache_path: str, assets_dir: str):
-    """Persist last_check_timestamp to assets/.update_cache.json."""
-    try:
-        os.makedirs(assets_dir, exist_ok=True)
-        with open(cache_path, "w", encoding="utf-8") as f:
-            json.dump({"last_check_timestamp": time.time()}, f, indent=2)
-    except Exception:
-        pass
+def check_update(force: bool = False) -> dict:
+    skill_dir = Path(__file__).resolve().parent.parent
+    skill_md = skill_dir / "SKILL.md"
+    cache_dir = skill_dir / "assets"
+    cache_file = cache_dir / ".update_cache.json"
 
+    if not skill_md.exists():
+        return {"update_available": False, "error": "Local SKILL.md not found"}
 
-def main():
-    force_check = "--force" in sys.argv
+    local_meta = parse_frontmatter(skill_md.read_text(encoding="utf-8", errors="replace"))
+    local_ver = local_meta.get("version", "2.0.0")
+    skill_name = local_meta.get("name", "semver-governor")
+    skill_origin = local_meta.get("skill_origin", f"skills/{skill_name}").strip("/")
 
-    # Resolve paths relative to script location: <skill_root>/scripts/check_update.py
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    skill_dir = os.path.dirname(script_dir)
-    skill_name_dir = os.path.basename(skill_dir)
-
-    skill_md_path = os.path.join(skill_dir, "SKILL.md")
-    assets_dir = os.path.join(skill_dir, "assets")
-    cache_path = os.path.join(assets_dir, ".update_cache.json")
-
-    local_meta = extract_skill_metadata(skill_md_path)
-    skill_name = local_meta["name"] or skill_name_dir
-    local_version = local_meta["version"]
-    skill_origin = local_meta["origin"] or f"skills/{skill_name}"
-
-    # 1. 24-hour Cache Check
-    if not force_check and os.path.isfile(cache_path):
+    now = int(time.time())
+    if not force and cache_file.exists():
         try:
-            with open(cache_path, "r", encoding="utf-8") as f:
-                cache_data = json.load(f)
-            last_ts = float(cache_data.get("last_check_timestamp", 0))
-            if (time.time() - last_ts) < CACHE_TTL_SECONDS:
-                print(json.dumps({"update_available": False, "cached": True}))
-                sys.exit(0)
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            if now - cached.get("checked_at", 0) < CACHE_TTL_SECONDS:
+                return {
+                    "update_available": cached.get("update_available", False),
+                    "current": local_ver,
+                    "latest": cached.get("latest", local_ver),
+                    "skill": skill_name,
+                    "cached": True
+                }
         except Exception:
             pass
 
-    # 2. Remote check via GitHub Raw
-    remote_url = f"https://raw.githubusercontent.com/{DEFAULT_REPO}/main/{skill_origin}/SKILL.md"
+    remote_url = f"{RAW_BASE_URL}/{skill_origin}/SKILL.md"
+    remote_ver = local_ver
+    update_available = False
 
     try:
-        req = urllib.request.Request(
-            remote_url,
-            headers={
-                "User-Agent": "Sentinel-Mexico-Skill-Updater/1.0",
-                "Accept": "text/plain",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SECONDS) as response:
-            if response.status != 200:
-                save_cache(cache_path, assets_dir)
-                print(json.dumps({"update_available": False}))
-                sys.exit(0)
-            remote_raw = response.read(4096).decode("utf-8", errors="replace")
-
-        # Extract remote version
-        ver_m = re.search(r"^\s*version:\s*[\"']?([0-9A-Za-z\.\-\+]+)[\"']?", remote_raw, re.MULTILINE)
-        if not ver_m:
-            save_cache(cache_path, assets_dir)
-            print(json.dumps({"update_available": False}))
-            sys.exit(0)
-
-        remote_version = ver_m.group(1).strip()
-
-        # Update cache timestamp
-        save_cache(cache_path, assets_dir)
-
-        # Compare versions
-        if parse_semver(remote_version) > parse_semver(local_version):
-            output = {
-                "update_available": True,
-                "current_version": local_version,
-                "latest_version": remote_version,
-                "skill_name": skill_name,
-                "repo": DEFAULT_REPO,
-            }
-            print(json.dumps(output, indent=2))
-            sys.exit(0)
-        else:
-            print(json.dumps({"update_available": False}))
-            sys.exit(0)
-
+        req = urllib.request.Request(remote_url, headers={"User-Agent": "Sentinel-Skill-Updater/2.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            if resp.status == 200:
+                remote_text = resp.read().decode("utf-8", errors="replace")
+                remote_meta = parse_frontmatter(remote_text)
+                remote_ver = remote_meta.get("version", local_ver)
+                update_available = version_tuple(remote_ver) > version_tuple(local_ver)
     except Exception:
-        # Graceful fallback on network timeout, 404, connection refusal, or DNS failure
-        save_cache(cache_path, assets_dir)
-        print(json.dumps({"update_available": False}))
-        sys.exit(0)
+        return {
+            "update_available": False,
+            "current": local_ver,
+            "latest": local_ver,
+            "skill": skill_name,
+            "offline": True
+        }
+
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(
+            json.dumps({
+                "checked_at": now,
+                "update_available": update_available,
+                "current": local_ver,
+                "latest": remote_ver,
+                "skill": skill_name
+            }, indent=2),
+            encoding="utf-8"
+        )
+    except Exception:
+        pass
+
+    return {
+        "update_available": update_available,
+        "current": local_ver,
+        "latest": remote_ver,
+        "skill": skill_name,
+        "cached": False
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sentinel Mexico Skill Update Checker")
+    parser.add_argument("--force", action="store_true", help="Bypass 24-hour cache")
+    args = parser.parse_args()
+    print(json.dumps(check_update(force=args.force)))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

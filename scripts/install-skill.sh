@@ -2,7 +2,6 @@
 # ==============================================================================
 # Sentinel Mexico · Deterministic Multi-Platform Agent Skills Installer
 # Standard: agentskills.io
-# Inspired by: vercel-labs/skills & skillinstaller
 # ==============================================================================
 
 set -euo pipefail
@@ -12,7 +11,6 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SKILLS_DIR="$REPO_ROOT/skills"
 
 # Providers Matrix: slug -> "project_rel_path|user_rel_path"
-# Paths without leading ~ or / are evaluated relative to project root or $HOME.
 declare -A MATRIX=(
   ["universal"]=".agents/skills|.config/agents/skills"
   ["adal"]=".adal/skills|.adal/skills"
@@ -57,7 +55,6 @@ declare -A MATRIX=(
   ["zencoder"]=".zencoder/skills|.zencoder/skills"
 )
 
-# Defaults
 SKILLS_ARG=()
 PROVIDERS_ARG="universal"
 SCOPE="project"
@@ -70,17 +67,16 @@ usage() {
 Usage: $(basename "$0") [OPTIONS]
 
 Options:
-  --skill <name|all>        Skill name to install, or 'all'. Can be specified multiple times.
-  --providers <slugs|all>   Comma-separated provider slugs (e.g. 'antigravity,claude-code') or 'all' (default: 'universal')
-  --scope <project|user|both> Installation scope: 'project', 'user', or 'both' (default: 'project')
-  --method <symlink|copy>   Deployment method: 'symlink' or 'copy' (default: 'symlink')
-  --target-dir <path>       Target workspace/project directory (default: current working directory)
-  --force                   Overwrite existing destination files or symlinks
-  -h, --help                Show this help message
+  --skill <name|all>           Skill name to install, comma-separated list, or 'all'
+  --providers <slugs|all>      Comma-separated provider slugs or 'all' (default: 'universal')
+  --scope <project|user|both>  Installation scope (default: 'project')
+  --method <symlink|copy>      Deployment method (default: 'symlink')
+  --target-dir <path>          Target workspace directory (default: current working directory)
+  --force                      Overwrite existing destination files or symlinks
+  -h, --help                   Show this help message
 EOF
 }
 
-# Parse Arguments
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --skill)
@@ -130,7 +126,6 @@ if [[ ${#SKILLS_ARG[@]} -eq 0 ]]; then
   exit 1
 fi
 
-# Resolve Skills List
 RESOLVED_SKILLS=()
 if [[ " ${SKILLS_ARG[*]} " =~ [[:space:]]all[[:space:]] ]]; then
   if [[ -d "$SKILLS_DIR" ]]; then
@@ -138,19 +133,21 @@ if [[ " ${SKILLS_ARG[*]} " =~ [[:space:]]all[[:space:]] ]]; then
       RESOLVED_SKILLS+=("$(basename "$dir")")
     done < <(find "$SKILLS_DIR" -mindepth 1 -maxdepth 1 -type d -print0)
   fi
-  if [[ ${#RESOLVED_SKILLS[@]} -eq 0 ]]; then
-    echo "Notice: No skills currently exist in $SKILLS_DIR."
-  fi
 else
   for s in "${SKILLS_ARG[@]}"; do
     IFS=',' read -ra SPLIT <<< "$s"
     for item in "${SPLIT[@]}"; do
-      RESOLVED_SKILLS+=("$item")
+      item="$(echo "$item" | xargs)"
+      [[ -n "$item" ]] && RESOLVED_SKILLS+=("$item")
     done
   done
 fi
 
-# Resolve Providers List
+if [[ ${#RESOLVED_SKILLS[@]} -eq 0 ]]; then
+  echo "Error: No skills found to install." >&2
+  exit 1
+fi
+
 RESOLVED_PROVIDERS=()
 if [[ "$PROVIDERS_ARG" == "all" ]]; then
   for p in "${!MATRIX[@]}"; do
@@ -178,12 +175,10 @@ echo " Sentinel Mexico · Agent Skills Installer"
 echo " Standard: agentskills.io | Mode: $METHOD | Scope: $SCOPE"
 echo "======================================================================"
 echo "Target Project Root: $PROJECT_ROOT"
-echo "User Home:           $HOME"
-echo "Skills to install:   ${RESOLVED_SKILLS[*]:-(none)}"
+echo "Skills to install:   ${RESOLVED_SKILLS[*]}"
 echo "Target Providers:    ${RESOLVED_PROVIDERS[*]}"
 echo "----------------------------------------------------------------------"
 
-# Deduplication Set to avoid redundant installs in same path
 declare -A PROCESSED_PATHS
 
 install_single_target() {
@@ -204,9 +199,7 @@ install_single_target() {
     return 1
   fi
 
-  local parent_dir
-  parent_dir="$(dirname "$dest_path")"
-  mkdir -p "$parent_dir"
+  mkdir -p "$(dirname "$dest_path")"
 
   if [[ -e "$dest_path" || -L "$dest_path" ]]; then
     if [[ "$FORCE" == true ]]; then
@@ -234,13 +227,11 @@ for skill in "${RESOLVED_SKILLS[@]}"; do
     user_rel="${raw_paths##*|}"
 
     if [[ "$SCOPE" == "project" || "$SCOPE" == "both" ]]; then
-      dest_proj="$PROJECT_ROOT/$proj_rel/$skill"
-      install_single_target "$skill" "$dest_proj" "$provider" "project"
+      install_single_target "$skill" "$PROJECT_ROOT/$proj_rel/$skill" "$provider" "project"
     fi
 
     if [[ "$SCOPE" == "user" || "$SCOPE" == "both" ]]; then
-      dest_user="$HOME/$user_rel/$skill"
-      install_single_target "$skill" "$dest_user" "$provider" "user"
+      install_single_target "$skill" "$HOME/$user_rel/$skill" "$provider" "user"
     fi
   done
 done

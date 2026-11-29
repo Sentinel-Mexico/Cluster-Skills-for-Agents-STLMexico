@@ -1,0 +1,108 @@
+{
+  "$schema": "./catalog.schema.json",
+  "cluster": {
+    "name": "Sentinel México · Cluster de Skills para Agentes",
+    "organization": "Sentinel México",
+    "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
+    "standard": "agentskills.io",
+    "version": "0.1.0",
+    "language": "es"
+  },
+  "categories": [
+    {
+      "id": "arquitectura",
+      "name": "Arquitectura",
+      "description": "Arquitectura y scaffolding de proyectos"
+    },
+    {
+      "id": "automatizacion",
+      "name": "Automatización",
+      "description": "Automatización de flujos y tareas repetitivas"
+    },
+    {
+      "id": "calidad",
+      "name": "Calidad",
+      "description": "Pruebas, QA, linting y revisión de código"
+    },
+    {
+      "id": "contenido",
+      "name": "Contenido, SEO/AEO y GEO",
+      "description": "Arquitectura de contenidos, posicionamiento orgánico, motores de respuesta y citabilidad en LLMs"
+    },
+    {
+      "id": "diseno",
+      "name": "Diseño y Frontend",
+      "description": "Dirección de arte, sistemas de diseño, UI artesanal y plataforma web moderna"
+    },
+    {
+      "id": "documentacion",
+      "name": "Documentación",
+      "description": "Documentación técnica, changelogs y guías"
+    },
+    {
+      "id": "gobernanza",
+      "name": "Gobernanza",
+      "description": "Estándares, versionado, Git y cumplimiento interno"
+    },
+    {
+      "id": "operaciones",
+      "name": "Operaciones",
+      "description": "DevOps, despliegue, observabilidad e infraestructura"
+    },
+    {
+      "id": "seguridad",
+      "name": "Seguridad",
+      "description": "Auditoría, endurecimiento y buenas prácticas de seguridad"
+    }
+  ],
+  "skills": [
+    {
+      "id": "artisan-web-design",
+      "name": "Artisan Web Design",
+      "version": "1.0.0",
+      "category": "diseno",
+      "status": "active",
+      "path": "skills/artisan-web-design",
+      "description": "Super-skill unificada de diseño web anti-AI-slop, dirección de arte, cortafuegos de las 19 señales anti-IA, contratos DESIGN.md/PRODUCT.md e ingeniería con APIs nativas modernas (OKLCH, light-dark, @container, subgrid, Anchor Positioning, Popover, <dialog>, View Transitions, Scroll-Driven Animations) con auditoría determinista.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["web-design", "art-direction", "anti-slop", "modern-web", "oklch", "a11y"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor"]
+    },
+    {
+      "id": "seo-aeo-geo-content-architect",
+      "name": "SEO, AEO & GEO Content Architect",
+      "version": "1.0.0",
+      "category": "contenido",
+      "status": "active",
+      "path": "skills/seo-aeo-geo-content-architect",
+      "description": "Arquitecto integral de contenidos y datos estructurados para SEO tradicional, AEO (Answer Engine Optimization) y GEO (Generative Engine Optimization) con auditoría determinista de chunking RAG, reglas GEO-bench, cortafuegos sintáctico y validador JSON-LD @graph.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["seo", "aeo", "geo", "json-ld", "eeat", "rag-chunking", "llms-txt"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor"]
+    },
+    {
+      "id": "token-economy-governor",
+      "name": "Token Economy Governor",
+      "version": "1.0.0",
+      "category": "gobernanza",
+      "status": "active",
+      "path": "skills/token-economy-governor",
+      "description": "Gobernador bidireccional de presupuesto de tokens y contexto: índice topológico incremental O(Delta), matriz DSM (.agent/TOPOLOGY_MATRIX.md), bóveda de recuperación para salidas de terminal y compactación de instrucciones, más protocolo de sintaxis de salida de alta densidad.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["token-economy", "topology", "dsm", "context-governance", "compression", "recovery-vault"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "github-copilot", "windsurf"]
+    },
+    {
+      "id": "semver-governor",
+      "name": "Semantic Versioning Governor",
+      "version": "2.0.0",
+      "category": "gobernanza",
+      "status": "active",
+      "path": "skills/semver-governor",
+      "description": "Gobernador políglota de versionado semántico SemVer 2.0.0: análisis heurístico de impacto en git diff, escritura atómica multi-manifiesto, regla de hito de producción (>= 1.0.0), protección anti-inflación por ciclo (.agent/semver-ledger.json), pre-releases, reclasificación y rollback.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["semver", "versioning", "release", "git", "polyglot-manifests", "governance"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    }
+  ]
+}

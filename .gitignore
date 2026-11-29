@@ -1,12 +1,34 @@
-# Byte-compiled / optimized / DLL files
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
 
-# Skill Update Cache
-assets/.update_cache.json
-.update_cache.json
+# Node.js
+node_modules/
 
-# Logs & Runtime
-*.log
-.DS_Store
+# Variables de entorno
+.env
+.env.local
+
+# Editores y archivos temporales
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Caché de skills, instalaciones locales y artefactos de diseño
+.update_cache.json
+assets/.update_cache.json
+.agent/
+.agents/
+.claude/
+.artisan-design/
+
