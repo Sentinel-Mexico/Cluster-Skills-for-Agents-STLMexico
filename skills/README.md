@@ -6,7 +6,7 @@ This directory hosts the official **Agent Skills** created by **Sentinel Mexico*
 
 ---
 
-## Registered Skills (10 Active Skills)
+## Registered Skills (12 Active Skills)
 
 | Skill | Category | Version | Status | Documentation | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -15,11 +15,13 @@ This directory hosts the official **Agent Skills** created by **Sentinel Mexico*
 | [`i18n-governor`](i18n-governor/README.md) | `localizacion` | `2.0.0` | `active` | [`SKILL.md`](i18n-governor/SKILL.md) | Universal i18n governor with primary language + 51-language catalog, `/locale/` normalization, `--scan-hardcoded`, placeholder checks, and 100% parity auditing. |
 | [`project-architect-governor`](project-architect-governor/README.md) | `arquitectura` | `2.0.0` | `active` | [`SKILL.md`](project-architect-governor/SKILL.md) | Multi-device project architect and `grill-me` decision-tree interviewer (`new`/`adaptation`/`integration`, 6 templates, 5 device overlays, automatic `i18n-governor` & `theme-style-governor` handshake). |
 | [`readme-generator`](readme-generator/README.md) | `documentacion` | `2.0.0` | `active` | [`SKILL.md`](readme-generator/SKILL.md) | Polyglot `README.md` generator (EN/ES/Bilingual) with interactive module selection, 25+ `for-the-badge` Shields.io, 5-change cadence, custom block preservation, and `--verify`. |
+| [`sec-perf-governor`](sec-perf-governor/README.md) | `seguridad` | `1.0.0` | `active` | [`SKILL.md`](sec-perf-governor/SKILL.md) | Deterministic security auditor & performance governor with additive coverage ledger (`.agent/sec-perf-ledger.json`), tri-state adversarial verdicts, UX invariant, and human approval gate. |
 | [`semver-governor`](semver-governor/README.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](semver-governor/SKILL.md) | Polyglot SemVer 2.0.0 engine with `git diff` impact analysis, `>= 1.0.0` milestone graduation, anti-inflation ledger, pre-releases, reclassification, and atomic rollback. |
 | [`seo-aeo-geo-content-architect`](seo-aeo-geo-content-architect/README.md) | `contenido` | `1.0.0` | `active` | [`SKILL.md`](seo-aeo-geo-content-architect/SKILL.md) | SEO, AEO, and GEO content architect featuring RAG chunking checks, GEO-bench citation density, E-E-A-T 2.0 rules, JSON-LD `@graph` validator, and `robots.txt`/`llms.txt` governance. |
 | [`theme-style-governor`](theme-style-governor/README.md) | `diseno` | `2.0.0` | `active` | [`SKILL.md`](theme-style-governor/SKILL.md) | Universal visual architecture (`styles/` or `themes/`), OS-adaptive `light`/`dark` parity, WCAG AA contrast, zero-hardcoding scanner, and 100% responsive shield (`layouts/responsive.css`). |
 | [`token-economy-governor`](token-economy-governor/README.md) | `gobernanza` | `1.0.0` | `active` | [`SKILL.md`](token-economy-governor/SKILL.md) | Bidirectional token governor building incremental DSM topology maps (`.agent/TOPOLOGY_MATRIX.md`), recovery-vault command digests, document compaction, and high-density output profiles. |
 | [`version-sync`](version-sync/README.md) | `automatizacion` | `2.0.0` | `active` | [`SKILL.md`](version-sync/SKILL.md) | Universal version synchronizer and drift auditor connected to `.agent/semver-ledger.json` for manifests, UI components, constants, and README badges while shielding changelogs and lockfiles. |
+| [`vibe-verify-governor`](vibe-verify-governor/README.md) | `calidad` | `1.0.0` | `active` | [`SKILL.md`](vibe-verify-governor/SKILL.md) | Deterministic runtime verification gate, anti-slop/secret firewall (`--audit-slop`), blast-radius compilation (`topology-index.json`), timeout-guarded tests, and circuit-breaker rollback (`.agent/verify-ledger.json`). |
 
 ---
 

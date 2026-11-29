@@ -1,0 +1,118 @@
+---
+name: vibe-verify-governor
+description: Deterministic runtime verification gate, anti-hallucination code firewall, and circuit-breaker rollback governor for vibecoding workflows. Validates AST syntax, typechecks, blast-radius dependents, truncation placeholders, and timeout-guarded test suites while preventing bug-fix death spirals via .agent/verify-ledger.json before semver-governor or git-push-governor.
+license: MIT
+compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
+metadata:
+  author: Sentinel Mexico
+  version: "1.0.0"
+  repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
+  skill-origin: "skills/vibe-verify-governor"
+  category: calidad
+allowed-tools: Bash(python3:*) Bash(git:*) Read Write
+---
+
+# Vibe Verify Governor (Runtime Gate & Circuit Breaker)
+
+Enforce deterministic code verification, anti-slop hygiene, blast-radius compilation checks, and circuit-breaker rollback protection during high-velocity vibecoding sessions. Never declare a feature complete or invoke `semver-governor` until `vibe-verify-governor` emits a `"verdict": "PASSED"` stamp in `.agent/verify-ledger.json`.
+
+---
+
+## Governing Invariants (Non-Negotiables)
+
+1. **No Unverified Completion Claims:** Never tell the user a task is finished, fixed, or ready for release without running `verify_engine.py --verify` and receiving exit code `0`.
+2. **Zero AI-Truncation or Slop Placeholders:** Modified files must not contain lazy ellipsis comments (`// ... rest of code`, `# ... existing implementation`), unresolved Git conflict markers, leftover `breakpoint()`/`debugger;` statements, or high-entropy hardcoded secrets.
+3. **Circuit Breaker Compliance:** If `.agent/verify-ledger.json` reports `"circuit_state": "OPEN"`, you are **strictly forbidden** from making another speculative code edit. You must either restore the last green snapshot (`--rollback`) or present a root-cause diagnosis to the user before resetting the circuit (`--reset-circuit`).
+4. **Blast-Radius Awareness:** Verification automatically inspects modified files plus their 1-hop inbound dependents (`in<-`) from `.agent/topology-index.json` when available.
+5. **Token-Conscious Logs:** Full test and compiler outputs are archived in `.agent/recovery-vault/<id>.log`. Read only the structured JSON digest returned by `verify_engine.py`; restore specific line spans on demand if needed.
+
+---
+
+## Stage 0: Version Freshness Gate (24-Hour Cache)
+
+At session start, verify whether a newer version of `vibe-verify-governor` is available in the official Sentinel Mexico cluster:
+
+```bash
+python3 skills/vibe-verify-governor/scripts/check_update.py --soft
+```
+*(Adjust the script prefix if executing from `.agents/skills/` or `.agent/skills/`).*
+
+---
+
+## Stage 1: Pre-Flight Atomic Snapshot (Before Multi-File Edits)
+
+Before performing complex refactors, schema changes, or multi-file vibecoding iterations, capture a non-destructive Git shadow snapshot:
+
+```bash
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --snapshot "pre-feature-checkpoint"
+```
+- Stores an immutable Git commit object hash in `.agent/verify-ledger.json` without dirtying the branch history or interrupting the working tree.
+
+---
+
+## Stage 2: Deterministic Verification Gate (`--verify`)
+
+After writing or modifying code, execute the verification engine:
+
+```bash
+# Standard verification (anti-slop firewall + AST/syntax compile + blast-radius check)
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify
+
+# Full verification including timeout-guarded test suite or smoke command
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify --test-cmd "pytest -q" --timeout 60
+```
+
+### Verification Pipeline Phases Executed by `--verify`:
+1. **Target & Blast-Radius Resolution:** Identifies touched files via `git status --porcelain` and resolves 1-hop inbound dependents (`in<-`) from `.agent/topology-index.json`.
+2. **Anti-Slop & Security Firewall (`--audit-slop`):** Scans touched files for truncation placeholders, merge conflict markers, leftover debuggers, and hardcoded credentials.
+3. **Polyglot Compilation & Syntax Gate:**
+   - **Python (`.py`)**: `ast.parse` + `py_compile` bytecode verification.
+   - **JavaScript / TypeScript (`.js`, `.mjs`, `.ts`, `.tsx`)**: `node --check` for JS and `tsc --noEmit` when `tsconfig.json` and TypeScript compiler are present.
+   - **JSON / Schemas (`.json`)**: Strict `json.loads` validation.
+   - **Shell (`.sh`)**: `bash -n` POSIX syntax validation.
+   - **Rust / Go (`.rs`, `.go`)**: `cargo check` / `go vet` when manifests exist.
+4. **Sandboxed Test Execution (Optional `--test-cmd`):** Runs the command through a command-injection safety filter with a hard timeout (`--timeout`, default `60` seconds), archiving raw stdout/stderr in `.agent/recovery-vault/`.
+
+---
+
+## Stage 3: Circuit Breaker & Failure Recovery Protocol
+
+Inspect the JSON output from `verify_engine.py`:
+
+### Case A: `"verdict": "PASSED"` (Exit Code `0`)
+- The engine resets `consecutive_failures` to `0`, sets `"circuit_state": "CLOSED"`, and writes a cryptographic verification stamp (`tree_sig` + `git_head` + `verified_at`) in `.agent/verify-ledger.json`.
+- You may now proceed to `token-economy-governor --sync`, `semver-governor`, `version-sync`, `readme-generator`, or `git-push-governor`.
+
+### Case B: `"verdict": "FAILED"` & `"circuit_state": "CLOSED"` (Exit Code `1`)
+- Read the `failures` array and `digest` in the JSON payload.
+- Apply a surgical fix addressing the exact file and line number reported, then re-run `--verify`.
+
+### Case C: `"verdict": "TRIPPED"` & `"circuit_state": "OPEN"` (Exit Code `2`)
+The circuit breaker trips automatically when the same `error_fingerprint` fails **2 consecutive times** or total consecutive failures reach **3**:
+1. **STOP EDITING IMMEDIATELY.** Further verification runs or speculative patches are blocked while the circuit is `OPEN`.
+2. **Option 1 — Rollback to Last Known Good State (Recommended):**
+   ```bash
+   python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --rollback
+   ```
+   Restores tracked modified files to the last snapshot stored in `.agent/verify-ledger.json` and resets the circuit to `CLOSED`.
+3. **Option 2 — Root-Cause Diagnosis & Circuit Reset:**
+   Explain the exact failure fingerprint and root cause to the user, confirm the new strategy, and unlock the circuit:
+   ```bash
+   python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --reset-circuit --reason "Identified missing mock fixture in auth test"
+   ```
+
+---
+
+## Quick CLI Reference
+
+| Command | Action |
+| :--- | :--- |
+| `verify_engine.py --root . --status` | Inspect current circuit state, last verdict, and active snapshot |
+| `verify_engine.py --root . --snapshot "<label>"` | Create a non-destructive Git shadow checkpoint before edits |
+| `verify_engine.py --root . --audit-slop` | Run only the anti-truncation, conflict, debugger, and secret firewall |
+| `verify_engine.py --root . --verify` | Run full static + polyglot compilation gate on modified & blast-radius files |
+| `verify_engine.py --root . --verify --test-cmd "<cmd>"` | Run full gate + timeout-guarded test runner with recovery-vault digest |
+| `verify_engine.py --root . --rollback` | Restore working tree to last snapshot and close circuit breaker |
+| `verify_engine.py --root . --reset-circuit --reason "<msg>"` | Manually close an `OPEN` circuit after documenting root cause |
+
+For deep details on error fingerprinting, security boundaries, and `.agent/verify-ledger.json` schema, read `references/REFERENCE.md`.

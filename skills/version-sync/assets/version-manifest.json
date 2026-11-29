@@ -1,55 +1,22 @@
 {
   "status": "discovered",
   "ground_truth_source": "package.json",
-  "target_version": "2.1.1",
-  "base_version": "2.0.0",
-  "updated_at": "2026-11-29T06:11:35Z",
-  "count": 5,
+  "target_version": "2.2.0",
+  "base_version": "2.1.0",
+  "updated_at": "2026-11-29T17:30:32Z",
+  "count": 2,
   "tracked_files": [
-    "README.es.md",
-    "README.md",
-    "catalog.json",
     "package.json",
     "version.txt"
   ],
   "details": [
-    {
-      "path": "README.es.md",
-      "categories": [
-        "exact_version_token"
-      ],
-      "detected_versions": [
-        "2.1.1"
-      ],
-      "in_sync": true
-    },
-    {
-      "path": "README.md",
-      "categories": [
-        "exact_version_token"
-      ],
-      "detected_versions": [
-        "2.1.1"
-      ],
-      "in_sync": true
-    },
-    {
-      "path": "catalog.json",
-      "categories": [
-        "json_version"
-      ],
-      "detected_versions": [
-        "2.1.1"
-      ],
-      "in_sync": true
-    },
     {
       "path": "package.json",
       "categories": [
         "json_version"
       ],
       "detected_versions": [
-        "2.1.1"
+        "2.2.0"
       ],
       "in_sync": true
     },
@@ -59,7 +26,7 @@
         "dedicated_plaintext"
       ],
       "detected_versions": [
-        "2.1.1"
+        "2.2.0"
       ],
       "in_sync": true
     }

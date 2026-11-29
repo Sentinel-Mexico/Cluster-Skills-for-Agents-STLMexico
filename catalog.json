@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.1.1",
+    "version": "2.2.0",
     "language": "es"
   },
   "categories": [
@@ -179,6 +179,30 @@
       "description": "Arquitecto universal multi-dispositivo, generador de plantillas de repositorio y entrevistador Grill-Me por fronteras (v2.0.0, sucesor de project-init). Soporta modos new/adaptation/integration, 6 tipos de proyecto, 5 factores de forma (phone, tablet, desktop, tv, watch) y acoplamiento automático con i18n-governor y theme-style-governor.",
       "authors": ["Sentinel Mexico"],
       "tags": ["architecture", "scaffolding", "grill-me", "multi-device", "templates", "governance"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "vibe-verify-governor",
+      "name": "Vibe Verify Governor",
+      "version": "1.0.0",
+      "category": "calidad",
+      "status": "active",
+      "path": "skills/vibe-verify-governor",
+      "description": "Compuerta determinista de verificación en tiempo de ejecución, cortafuegos anti-slop/secretos y circuit breaker con rollback atómico (.agent/verify-ledger.json) para sesiones de vibecoding: snapshots sombra en Git, radio de impacto vía topology-index.json, compilación políglota y pruebas con timeout.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["verification", "circuit-breaker", "anti-slop", "vibecoding", "security", "rollback"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "sec-perf-governor",
+      "name": "Security & Performance Governor",
+      "version": "1.0.0",
+      "category": "seguridad",
+      "status": "active",
+      "path": "skills/sec-perf-governor",
+      "description": "Auditor determinista de seguridad y rendimiento con cobertura aditiva (.agent/sec-perf-ledger.json), caza OWASP/CWE/AI-LLM y cuellos de botella de recursos, validación adversarial tri-estado (confirmed, needs_validation, rejected), preservación estética UX y compuerta de aprobación humana antes de parchar.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["security", "performance", "owasp", "cwe", "adversarial-audit", "resource-exhaustion"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

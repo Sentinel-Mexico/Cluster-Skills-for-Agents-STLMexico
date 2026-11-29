@@ -5,6 +5,16 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.2.0] - 2026-11-29
+
+### Añadido
+- Integración de la skill oficial `vibe-verify-governor` (`v1.0.0`) en `skills/vibe-verify-governor/` (`verify_engine.py`, `check_update.py`, `REFERENCE.md` y documentación bilingüe `README.md`/`README.es.md`) con snapshots sombra en Git (`--snapshot`), cortafuegos anti-slop/secretos (`--audit-slop`), compilación políglota por radio de impacto vía `.agent/topology-index.json` (`--verify`), ejecutor con timeout/bóveda `.agent/recovery-vault/` (`--test-cmd`) y *circuit breaker* con rollback atómico (`.agent/verify-ledger.json`).
+- Integración de la skill oficial `sec-perf-governor` (`v1.0.0`) en `skills/sec-perf-governor/` (`sec_perf_engine.py`, `check_update.py`, `REFERENCE.md` y documentación bilingüe `README.md`/`README.es.md`) con cobertura aditiva SHA-256 en `.agent/sec-perf-ledger.json`, 10 clases de auditoría OWASP/CWE/AI-LLM y rendimiento (`RESOURCE-EXHAUSTION-*`), veredictos adversariales tri-estado (`confirmed`, `needs_validation`, `rejected`), invariante estético UX y compuerta humana previa a parches.
+
+### Cambiado
+- Actualización del catálogo maestro en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md` de `10` a `12` skills activas, incorporando ambos gobernadores antes de `semver-governor` en el diagrama Mermaid de arquitectura.
+- Bump SemVer `minor` de `2.1.1` a `2.2.0` en `package.json`, `version.txt`, `catalog.json` (`cluster.version`) y badges principales de `README.md` / `README.es.md`.
+
 ## [2.1.1] - 2026-11-29
 
 ### Añadido

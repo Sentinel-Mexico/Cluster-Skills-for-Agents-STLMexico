@@ -6,7 +6,7 @@ Este directorio aloja las **Agent Skills** oficiales desarrolladas por el equipo
 
 ---
 
-## Skills registradas (10 Skills Activas)
+## Skills registradas (12 Skills Activas)
 
 | Skill | Categoría | Versión | Estado | Documentación | Descripción |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -15,11 +15,13 @@ Este directorio aloja las **Agent Skills** oficiales desarrolladas por el equipo
 | [`i18n-governor`](i18n-governor/README.es.md) | `localizacion` | `2.0.0` | `active` | [`SKILL.md`](i18n-governor/SKILL.md) | Gobernador universal i18n con idioma maestro + 51 idiomas, estandarización en `/locale/`, escáner `--scan-hardcoded`, validación de placeholders y paridad del 100%. |
 | [`project-architect-governor`](project-architect-governor/README.es.md) | `arquitectura` | `2.0.0` | `active` | [`SKILL.md`](project-architect-governor/SKILL.md) | Arquitecto universal multi-dispositivo y entrevistador `grill-me` por fronteras (`new`/`adaptation`/`integration`, 6 plantillas, 5 dispositivos y acoplamiento automático con `i18n-governor` y `theme-style-governor`). |
 | [`readme-generator`](readme-generator/README.es.md) | `documentacion` | `2.0.0` | `active` | [`SKILL.md`](readme-generator/SKILL.md) | Generador políglota de `README.md` (EN/ES/Bilingüe) con selector interactivo, +25 badges `for-the-badge`, bloques `SENTINEL:CUSTOM`, cadencia de 5 cambios y auditor `--verify`. |
+| [`sec-perf-governor`](sec-perf-governor/README.es.md) | `seguridad` | `1.0.0` | `active` | [`SKILL.md`](sec-perf-governor/SKILL.md) | Auditor determinista de seguridad y rendimiento con cobertura aditiva (`.agent/sec-perf-ledger.json`), veredictos tri-estado, invariante estético UX y compuerta humana. |
 | [`semver-governor`](semver-governor/README.es.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](semver-governor/SKILL.md) | Motor políglota SemVer 2.0.0 con análisis heurístico de impacto en `git diff`, graduación de hito (`>= 1.0.0`), ledger anti-inflación, pre-releases, reclasificación y rollback atómico. |
 | [`seo-aeo-geo-content-architect`](seo-aeo-geo-content-architect/README.es.md) | `contenido` | `1.0.0` | `active` | [`SKILL.md`](seo-aeo-geo-content-architect/SKILL.md) | Arquitecto de contenidos para SEO, AEO y GEO con auditoría de chunking RAG, tácticas GEO-bench, reglas E-E-A-T 2.0, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
 | [`theme-style-governor`](theme-style-governor/README.es.md) | `diseno` | `2.0.0` | `active` | [`SKILL.md`](theme-style-governor/SKILL.md) | Gobernador universal de arquitectura visual (`styles/` o `themes/`), paridad `light`/`dark` adaptable al SO, contraste WCAG AA, escáner `--scan-hardcoded` y blindaje 100% responsivo (`layouts/responsive.css`). |
 | [`token-economy-governor`](token-economy-governor/README.es.md) | `gobernanza` | `1.0.0` | `active` | [`SKILL.md`](token-economy-governor/SKILL.md) | Gobernador bidireccional de tokens: mapa topológico incremental DSM (`.agent/TOPOLOGY_MATRIX.md`), bóveda de recuperación de comandos, compactación de documentos y perfiles telegráficos de salida. |
 | [`version-sync`](version-sync/README.es.md) | `automatizacion` | `2.0.0` | `active` | [`SKILL.md`](version-sync/SKILL.md) | Sincronizador universal de versiones (`v2.0.0`) y auditor de *drift* enlazado con `.agent/semver-ledger.json` para manifiestos, componentes UI, constantes y badges protegiendo changelogs y lockfiles. |
+| [`vibe-verify-governor`](vibe-verify-governor/README.es.md) | `calidad` | `1.0.0` | `active` | [`SKILL.md`](vibe-verify-governor/SKILL.md) | Compuerta determinista de verificación runtime, cortafuegos anti-slop/secretos (`--audit-slop`), compilación por radio de impacto (`topology-index.json`), pruebas con timeout y *circuit breaker* con rollback (`.agent/verify-ledger.json`). |
 
 ---
 
