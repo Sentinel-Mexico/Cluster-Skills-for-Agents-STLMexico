@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code & Circuit Breaker
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
+Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code, TDD & Circuit Breaker
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.2.0)
 
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -921,13 +921,374 @@ def execute_clean_code_audit(root: Path, target_files: List[str]) -> Dict[str, A
     }
 
 
+def audit_tdd_test_pairing(root: Path, candidate_files: List[str]) -> Dict[str, Any]:
+    """
+    Audits whether modified production source files have a paired unit test file
+    and whether their public functions/classes are exercised in the test suite.
+    """
+    tested_symbols = detect_repo_test_mentions(root)
+    all_test_files: Set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in EXCLUDED_DIRS]
+        for fname in filenames:
+            low = fname.lower()
+            if low.startswith("test_") or low.endswith(("_test.py", "_test.go", ".test.ts", ".test.tsx", ".test.js", ".spec.ts", ".spec.tsx", ".spec.js")):
+                all_test_files.add(fname.lower())
+
+    unpaired_files: List[Dict[str, Any]] = []
+    untested_exports: List[Dict[str, Any]] = []
+    checked_prod_files: List[str] = []
+
+    for rel_path in candidate_files:
+        p = Path(rel_path)
+        ext = p.suffix.lower()
+        if ext not in {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs"}:
+            continue
+        low_name = p.name.lower()
+        if (
+            "test" in rel_path.lower()
+            or low_name.startswith("__")
+            or low_name in {"main.py", "index.ts", "index.js", "vite.config.ts", "next.config.js", "tailwind.config.js"}
+            or "/scripts/" in f"/{rel_path}"
+        ):
+            continue
+
+        checked_prod_files.append(rel_path)
+        stem = p.stem.lower()
+        expected_candidates = {
+            f"test_{stem}.py", f"{stem}_test.py",
+            f"{stem}.test.ts", f"{stem}.test.tsx", f"{stem}.spec.ts", f"{stem}.spec.tsx",
+            f"{stem}.test.js", f"{stem}.spec.js", f"{stem}_test.go"
+        }
+        has_paired_file = bool(expected_candidates & all_test_files)
+
+        fpath = root / rel_path
+        pub_symbols: List[str] = []
+        if fpath.exists() and ext == ".py":
+            try:
+                tree = ast.parse(fpath.read_text(encoding="utf-8", errors="replace"))
+                for node in tree.body:
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not node.name.startswith("_"):
+                        pub_symbols.append(node.name)
+            except Exception:
+                pass
+        elif fpath.exists() and ext in {".ts", ".tsx", ".js", ".jsx"}:
+            text = fpath.read_text(encoding="utf-8", errors="replace")
+            pub_symbols.extend(re.findall(r"\bexport\s+(?:async\s+)?(?:function|class|const)\s+([A-Za-z_][A-Za-z0-9_]*)", text))
+
+        missing_syms = [s for s in pub_symbols if s not in tested_symbols]
+        if not has_paired_file and missing_syms:
+            unpaired_files.append({
+                "file": rel_path,
+                "untested_public_symbols": missing_syms[:10],
+                "remediation": f"Run `verify_engine.py --root . --scaffold-test {rel_path}` to generate a paired unit test stub."
+            })
+        elif missing_syms:
+            untested_exports.append({
+                "file": rel_path,
+                "untested_public_symbols": missing_syms[:10]
+            })
+
+    status = "PASSED" if not unpaired_files else "TDD_PAIRING_GAP"
+    return {
+        "tdd_gate": status,
+        "production_files_checked": len(checked_prod_files),
+        "unpaired_files_count": len(unpaired_files),
+        "unpaired_files": unpaired_files,
+        "untested_exports": untested_exports[:15]
+    }
+
+
+def scaffold_unit_test_stub(root: Path, target_rel: str) -> Dict[str, Any]:
+    """
+    Implements `unit-testing-test-generate`: extracts public functions/classes from a source file
+    and generates a deterministic unit-test file (unittest/pytest for Python, Vitest/Jest for TS/JS).
+    """
+    root_resolved = root.resolve()
+    src_path = (root_resolved / target_rel).resolve()
+    try:
+        rel = src_path.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return {"status": "error", "detail": f"Target path escapes workspace root: {target_rel}"}
+
+    if not src_path.exists() or not src_path.is_file():
+        return {"status": "error", "detail": f"Target file not found: {target_rel}"}
+
+    ext = src_path.suffix.lower()
+    content = src_path.read_text(encoding="utf-8", errors="replace")
+
+    if ext == ".py":
+        funcs: List[str] = []
+        try:
+            tree = ast.parse(content)
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not node.name.startswith("_"):
+                    funcs.append(node.name)
+        except Exception:
+            pass
+        if not funcs:
+            funcs = ["module_smoke"]
+
+        tests_dir = root_resolved / "tests"
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        out_file = tests_dir / f"test_{src_path.stem}.py"
+        if out_file.exists():
+            return {"status": "already_exists", "test_file": out_file.relative_to(root_resolved).as_posix()}
+
+        import_mod = rel[:-3].replace("/", ".")
+        lines = [
+            '"""',
+            f"Auto-generated TDD Unit Test Harness for `{rel}`",
+            "Generated by Sentinel Mexico vibe-verify-governor (v1.2.0)",
+            '"""',
+            "import unittest",
+            f"import {import_mod} as target_module",
+            "",
+            "",
+            f"class Test{src_path.stem.title().replace('_', '')}(unittest.TestCase):"
+        ]
+        for fn in funcs[:12]:
+            lines.extend([
+                f"    def test_{fn.lower()}_contract(self) -> None:",
+                f'        """Verify `{fn}` exists and satisfies its baseline contract."""',
+                f"        self.assertTrue(hasattr(target_module, '{fn}'))",
+                ""
+            ])
+        lines.extend([
+            "",
+            'if __name__ == "__main__":',
+            "    unittest.main()"
+        ])
+        out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return {
+            "status": "unit_test_scaffolded",
+            "framework": "unittest/pytest",
+            "source_file": rel,
+            "test_file": out_file.relative_to(root_resolved).as_posix(),
+            "covered_symbols": funcs
+        }
+
+    elif ext in {".ts", ".tsx", ".js", ".jsx"}:
+        exports = re.findall(r"\bexport\s+(?:async\s+)?(?:function|class|const)\s+([A-Za-z_][A-Za-z0-9_]*)", content)
+        if not exports:
+            exports = ["defaultExport"]
+
+        out_file = src_path.with_name(f"{src_path.stem}.test{ext}")
+        if out_file.exists():
+            return {"status": "already_exists", "test_file": out_file.relative_to(root_resolved).as_posix()}
+
+        imp_clause = "{ " + ", ".join(exports[:10]) + " }"
+        lines = [
+            "/**",
+            f" * Auto-generated TDD Unit Test Harness for `{rel}`",
+            " * Generated by Sentinel Mexico vibe-verify-governor (v1.2.0)",
+            " */",
+            'import { describe, it, expect } from "vitest";',
+            f'import {imp_clause} from "./{src_path.stem}";',
+            "",
+            f'describe("{src_path.stem} contract suite", () => {{'
+        ]
+        for sym in exports[:10]:
+            lines.extend([
+                f'  it("exposes and validates {sym} contract", () => {{',
+                f"    expect({sym}).toBeDefined();",
+                "  });"
+            ])
+        lines.append("});")
+        out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return {
+            "status": "unit_test_scaffolded",
+            "framework": "vitest/jest",
+            "source_file": rel,
+            "test_file": out_file.relative_to(root_resolved).as_posix(),
+            "covered_symbols": exports
+        }
+
+    return {"status": "unsupported_extension", "detail": f"Cannot scaffold unit test for extension {ext}"}
+
+
+def scaffold_playwright_e2e_smoke(root: Path) -> Dict[str, Any]:
+    """
+    Generates a hardened Playwright E2E smoke test (`tests/e2e/smoke.spec.ts`)
+    that fails on any uncaught `pageerror`, `console.error`, HTTP >= 500 response, or empty root DOM container.
+    """
+    e2e_dir = root / "tests" / "e2e"
+    e2e_dir.mkdir(parents=True, exist_ok=True)
+    spec_path = e2e_dir / "smoke.spec.ts"
+    if spec_path.exists():
+        return {"status": "already_exists", "e2e_spec": spec_path.relative_to(root).as_posix()}
+
+    code = '''/**
+ * Sentinel Mexico — Closed-Loop Playwright E2E Runtime & Visual Smoke Gate
+ * Generated by vibe-verify-governor (v1.2.0)
+ *
+ * Traps:
+ *  1. Unhandled runtime exceptions (`pageerror`)
+ *  2. Browser `console.error` emissions (hydration mismatches, missing props, CORS)
+ *  3. Failing backend/network responses (`status >= 500`)
+ *  4. Zero-dimension / blank screen root render failures
+ */
+
+import { test, expect } from "@playwright/test";
+
+test.describe("Root-Deployable Runtime & Console Smoke Gate", () => {
+  test("renders primary entrypoint with zero console errors, page exceptions, or 5xx responses", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    const pageExceptions: string[] = [];
+    const server5xxResponses: string[] = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    page.on("pageerror", (err) => {
+      pageExceptions.push(err.message);
+    });
+
+    page.on("response", (resp) => {
+      if (resp.status() >= 500) {
+        server5xxResponses.push(`${resp.status()} ${resp.url()}`);
+      }
+    });
+
+    const baseUrl = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";
+    await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 20000 });
+
+    const bodyBox = await page.locator("body").boundingBox();
+    expect(bodyBox).not.toBeNull();
+    expect(bodyBox!.width).toBeGreaterThan(0);
+    expect(bodyBox!.height).toBeGreaterThan(0);
+
+    expect(pageExceptions, `Uncaught pageerror exceptions: ${pageExceptions.join(" | ")}`).toEqual([]);
+    expect(consoleErrors, `Browser console.error emissions: ${consoleErrors.join(" | ")}`).toEqual([]);
+    expect(server5xxResponses, `HTTP 5xx responses detected: ${server5xxResponses.join(" | ")}`).toEqual([]);
+  });
+});
+'''
+    spec_path.write_text(code, encoding="utf-8")
+    return {
+        "status": "e2e_smoke_scaffolded",
+        "e2e_spec": spec_path.relative_to(root).as_posix()
+    }
+
+
+def run_root_smoke_build(root: Path, timeout_sec: int = 120) -> Dict[str, Any]:
+    """
+    Enforces the Sentinel Mexico 'Root-Deployable First' rule:
+    Auto-detects and executes `npx tsc --noEmit` + `npm run build` (or Cargo/Go/Python root build/validation)
+    from the repository root (`/`), archiving full logs in `.agent/recovery-vault/`.
+    """
+    commands_to_run: List[str] = []
+    pkg_json = root / "package.json"
+
+    if pkg_json.exists():
+        try:
+            pkg = json.loads(pkg_json.read_text(encoding="utf-8"))
+            scripts = pkg.get("scripts", {}) if isinstance(pkg, dict) else {}
+            if (root / "tsconfig.json").exists():
+                commands_to_run.append("npx tsc --noEmit")
+            if "build" in scripts:
+                commands_to_run.append("npm run build")
+            elif "typecheck" in scripts:
+                commands_to_run.append("npm run typecheck")
+        except Exception:
+            pass
+
+    if not commands_to_run:
+        if (root / "scripts" / "validate-skills.sh").exists():
+            commands_to_run.append("bash ./scripts/validate-skills.sh")
+        elif (root / "Cargo.toml").exists():
+            commands_to_run.append("cargo check")
+        elif (root / "go.mod").exists():
+            commands_to_run.append("go build ./...")
+        elif (root / "pyproject.toml").exists():
+            commands_to_run.append("python3 -m compileall -q -x '(^|/)(\\.git|node_modules|\\.venv|venv|\\.agent)(/|$)' .")
+
+    if not commands_to_run:
+        return {
+            "passed": True,
+            "smoke_build_gate": "SKIPPED_NO_ROOT_BUILD_MANIFEST",
+            "commands_executed": []
+        }
+
+    step_results: List[Dict[str, Any]] = []
+    all_passed = True
+    for cmd in commands_to_run:
+        res = run_sandboxed_test_command(root, cmd, timeout_sec)
+        step_results.append({
+            "command": cmd,
+            "passed": res["passed"],
+            "exit_code": res["exit_code"],
+            "vault_key": res["vault_key"],
+            "digest": res["digest"]
+        })
+        if not res["passed"]:
+            all_passed = False
+            break
+
+    ledger = load_ledger(root)
+    ledger["last_smoke_build"] = {
+        "timestamp": utc_now_iso(),
+        "passed": all_passed,
+        "steps": step_results
+    }
+    save_ledger(root, ledger)
+
+    return {
+        "passed": all_passed,
+        "smoke_build_gate": "PASSED" if all_passed else "BUILD_FAILED",
+        "steps": step_results
+    }
+
+
+def run_playwright_e2e_gate(root: Path, timeout_sec: int = 120) -> Dict[str, Any]:
+    """
+    Executes Playwright E2E tests in a closed terminal loop (`npx playwright test`),
+    archiving output in `.agent/recovery-vault/` and updating `.agent/verify-ledger.json`.
+    """
+    has_pw_config = any(
+        (root / cfg).exists()
+        for cfg in ("playwright.config.ts", "playwright.config.js", "playwright.config.mjs")
+    )
+    if not has_pw_config:
+        return {
+            "passed": True,
+            "e2e_gate": "SKIPPED_NO_PLAYWRIGHT_CONFIG",
+            "detail": "No `playwright.config.*` found in project root. Run `--scaffold-e2e` if initializing Playwright."
+        }
+
+    cmd = "npx playwright test --reporter=list"
+    res = run_sandboxed_test_command(root, cmd, timeout_sec)
+    ledger = load_ledger(root)
+    ledger["last_e2e_run"] = {
+        "timestamp": utc_now_iso(),
+        "passed": res["passed"],
+        "exit_code": res["exit_code"],
+        "vault_key": res["vault_key"]
+    }
+    save_ledger(root, ledger)
+
+    return {
+        "passed": res["passed"],
+        "e2e_gate": "PASSED" if res["passed"] else "E2E_FAILED",
+        "exit_code": res["exit_code"],
+        "vault_key": res["vault_key"],
+        "digest": res["digest"]
+    }
+
+
 def execute_verification_pipeline(
     root: Path,
     explicit_files: Optional[List[str]],
     test_cmd: Optional[str],
     timeout_sec: int,
     slop_only: bool = False,
-    audit_clean: bool = False
+    audit_clean: bool = False,
+    smoke_build: bool = False,
+    audit_tdd: bool = False,
+    run_e2e: bool = False
 ) -> Tuple[Dict[str, Any], int]:
     ledger = load_ledger(root)
 
@@ -961,6 +1322,22 @@ def execute_verification_pipeline(
             failures.extend(verify_single_file_syntax(root, rel_path))
         failures.extend(run_project_typecheckers(root, all_target_files))
 
+    smoke_report: Optional[Dict[str, Any]] = None
+    if smoke_build and not slop_only and not failures:
+        smoke_report = run_root_smoke_build(root, max(timeout_sec, 120))
+        refreshed = load_ledger(root)
+        if "last_smoke_build" in refreshed:
+            ledger["last_smoke_build"] = refreshed["last_smoke_build"]
+        if not smoke_report["passed"]:
+            failed_step = next((s for s in smoke_report.get("steps", []) if not s.get("passed")), {})
+            failures.append({
+                "file": "SMOKE_BUILD",
+                "line": 1,
+                "type": "ROOT_SMOKE_BUILD_FAILURE",
+                "severity": "CRITICAL",
+                "detail": f"Root smoke build `{failed_step.get('command', 'build')}` failed (exit {failed_step.get('exit_code', 1)}). Archive: {failed_step.get('vault_key')}"
+            })
+
     test_result: Optional[Dict[str, Any]] = None
     if test_cmd and not slop_only and not failures:
         test_result = run_sandboxed_test_command(root, test_cmd, timeout_sec)
@@ -973,11 +1350,30 @@ def execute_verification_pipeline(
                 "detail": f"Command `{test_cmd}` failed (exit {test_result['exit_code']}). Archive: {test_result['vault_key']}"
             })
 
+    e2e_report: Optional[Dict[str, Any]] = None
+    if run_e2e and not slop_only and not failures:
+        e2e_report = run_playwright_e2e_gate(root, max(timeout_sec, 120))
+        refreshed = load_ledger(root)
+        if "last_e2e_run" in refreshed:
+            ledger["last_e2e_run"] = refreshed["last_e2e_run"]
+        if not e2e_report["passed"]:
+            failures.append({
+                "file": "PLAYWRIGHT_E2E",
+                "line": 1,
+                "type": "PLAYWRIGHT_E2E_FAILURE",
+                "severity": "CRITICAL",
+                "detail": f"Playwright E2E failed (exit {e2e_report.get('exit_code', 1)}). Archive: {e2e_report.get('vault_key')}"
+            })
+
     now_iso = utc_now_iso()
     git_head = get_git_head(root)
     clean_report: Optional[Dict[str, Any]] = None
     if audit_clean:
         clean_report = execute_clean_code_audit(root, all_target_files or _collect_all_code_files(root))
+
+    tdd_report: Optional[Dict[str, Any]] = None
+    if audit_tdd:
+        tdd_report = audit_tdd_test_pairing(root, all_target_files or _collect_all_code_files(root))
 
     if not failures:
         ledger["circuit_state"] = "CLOSED"
@@ -1010,6 +1406,12 @@ def execute_verification_pipeline(
         }
         if clean_report is not None:
             ok_payload["clean_code_report"] = clean_report
+        if tdd_report is not None:
+            ok_payload["tdd_report"] = tdd_report
+        if smoke_report is not None:
+            ok_payload["smoke_build_report"] = smoke_report
+        if e2e_report is not None:
+            ok_payload["e2e_report"] = e2e_report
         return ok_payload, 0
 
     err_fp = compute_error_fingerprint(failures, test_result)
@@ -1054,12 +1456,20 @@ def execute_verification_pipeline(
             "Fix the exact reported file/line failures and re-run `--verify`."
         )
     }
+    if clean_report is not None:
+        payload["clean_code_report"] = clean_report
+    if tdd_report is not None:
+        payload["tdd_report"] = tdd_report
+    if smoke_report is not None:
+        payload["smoke_build_report"] = smoke_report
+    if e2e_report is not None:
+        payload["e2e_report"] = e2e_report
     return payload, (2 if tripped else 1)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Vibe Verify Governor — Runtime Gate, Anti-Slop Firewall & Circuit Breaker"
+        description="Vibe Verify Governor — Runtime Gate, Anti-Slop Firewall, Clean Code, TDD & Circuit Breaker"
     )
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
     parser.add_argument("--status", action="store_true", help="Show current circuit breaker and verification ledger status")
@@ -1067,6 +1477,11 @@ def main() -> int:
     parser.add_argument("--verify", action="store_true", help="Run anti-slop firewall, polyglot syntax/type check, and blast-radius verification")
     parser.add_argument("--audit-slop", action="store_true", help="Run only anti-truncation, conflict, debugger, and hardcoded secret checks")
     parser.add_argument("--audit-clean", action="store_true", help="Run Cyclomatic Complexity, CRAP < 10, dead-code, and DRY duplication audit")
+    parser.add_argument("--audit-tdd", action="store_true", help="Verify TDD unit-test file pairing and public symbol test coverage")
+    parser.add_argument("--scaffold-test", type=str, metavar="FILE", help="Auto-generate a deterministic unit test harness for a source file")
+    parser.add_argument("--scaffold-e2e", action="store_true", help="Scaffold a hardened Playwright E2E runtime & console error smoke spec")
+    parser.add_argument("--smoke-build", action="store_true", help="Execute root-deployable smoke build (tsc --noEmit + npm run build / native root build)")
+    parser.add_argument("--e2e", action="store_true", help="Run Playwright E2E suite in closed terminal loop with recovery-vault digest")
     parser.add_argument("--files", nargs="*", help="Explicit relative file paths to verify (defaults to git modified files)")
     parser.add_argument("--test-cmd", type=str, help="Optional test command to execute inside timeout-guarded sandbox")
     parser.add_argument("--timeout", type=int, default=60, help="Timeout in seconds for --test-cmd (default: 60)")
@@ -1100,6 +1515,16 @@ def main() -> int:
         print(json.dumps(res, indent=2))
         return 0
 
+    if args.scaffold_test:
+        res = scaffold_unit_test_stub(root, args.scaffold_test)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("status") in {"unit_test_scaffolded", "already_exists"} else 1
+
+    if args.scaffold_e2e:
+        res = scaffold_playwright_e2e_smoke(root)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("status") in {"e2e_smoke_scaffolded", "already_exists"} else 1
+
     if args.audit_slop or args.verify:
         payload, code = execute_verification_pipeline(
             root=root,
@@ -1107,7 +1532,10 @@ def main() -> int:
             test_cmd=args.test_cmd,
             timeout_sec=max(5, args.timeout),
             slop_only=args.audit_slop and not args.verify,
-            audit_clean=args.audit_clean
+            audit_clean=args.audit_clean,
+            smoke_build=args.smoke_build,
+            audit_tdd=args.audit_tdd,
+            run_e2e=args.e2e
         )
         print(json.dumps(payload, indent=2))
         return code
@@ -1116,6 +1544,21 @@ def main() -> int:
         targets = get_modified_files(root, args.files) or _collect_all_code_files(root)
         print(json.dumps(execute_clean_code_audit(root, targets), indent=2))
         return 0
+
+    if args.audit_tdd:
+        targets = get_modified_files(root, args.files) or _collect_all_code_files(root)
+        print(json.dumps(audit_tdd_test_pairing(root, targets), indent=2))
+        return 0
+
+    if args.smoke_build:
+        res = run_root_smoke_build(root, max(args.timeout, 120))
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("passed", False) else 1
+
+    if args.e2e:
+        res = run_playwright_e2e_gate(root, max(args.timeout, 120))
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("passed", False) else 1
 
     parser.print_help()
     return 0

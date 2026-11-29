@@ -1,11 +1,11 @@
 ---
 name: vibe-verify-governor
-description: Deterministic runtime verification gate, anti-hallucination code firewall, circuit-breaker rollback governor, cyclomatic complexity & CRAP < 10 clean-code auditing (code-refactoring-refactor-clean / ub-mode), DRY duplication detection, and contract-preserving refactoring gates for vibecoding workflows. Validates AST syntax, typechecks, blast-radius dependents, truncation placeholders, and timeout-guarded test suites while preventing bug-fix death spirals via .agent/verify-ledger.json before semver-governor or git-push-governor.
+description: Deterministic runtime verification gate, anti-hallucination code firewall, circuit-breaker rollback governor, cyclomatic complexity & CRAP < 10 clean-code auditing (code-refactoring-refactor-clean / ub-mode), DRY duplication detection, contract-preserving refactoring gates, closed-loop TDD workflow enforcement (Red-Green-Refactor & unit-test pairing/scaffolding), root-deployable smoke builds, and headless Playwright E2E verification via .agent/verify-ledger.json before semver-governor or git-push-governor.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.1.0"
+  version: "1.2.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/vibe-verify-governor"
   category: calidad
@@ -87,6 +87,31 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify -
 
 ---
 
+## Stage 2.6: Closed-Loop TDD Workflow, Root Smoke Build & Playwright E2E Gate (`tdd-qa-governor` Integration)
+
+1. **Strict TDD Cycle (`Red -> Green -> Refactor` & Test Pairing `--audit-tdd`):**
+   - When implementing new features or fixing bugs, enforce test-first or same-turn unit test parity.
+   - Run `verify_engine.py --root . --audit-tdd` to verify every modified production file has a paired unit test file (`test_<name>.py`, `<name>.test.ts`, `<name>.spec.tsx`) and that its public symbols appear in tests.
+   - If a modified module lacks a unit test file, scaffold a deterministic test harness immediately:
+     ```bash
+     python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --scaffold-test <relative/path/to/module>
+     ```
+2. **Root-Deployable Smoke Build Gate (`--smoke-build`):**
+   - Following the Sentinel Mexico **Root-Deployable First** golden rule, every project must compile and build cleanly from the repository root (`/`).
+   - Execute `verify_engine.py --root . --smoke-build` to run `npx tsc --noEmit` + `npm run build` (or native Cargo/Go/Python root build), archiving verbose bundler output into `.agent/recovery-vault/` and recording `last_smoke_build` in `.agent/verify-ledger.json`.
+3. **Closed-Loop Playwright E2E Terminal Gate (`--e2e` & `--scaffold-e2e`):**
+   - For Web and Dashboard projects, verify runtime DOM rendering and zero console/page crashes via Playwright E2E:
+     ```bash
+     # Scaffold a hardened Playwright E2E smoke spec trapping console.error, pageerror & HTTP >= 500
+     python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --scaffold-e2e
+
+     # Run Playwright E2E suite in closed terminal loop with recovery-vault digest
+     python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --e2e
+     ```
+4. **Combined Circuit-Breaker Gate:** Combine `--verify --smoke-build --audit-tdd --e2e` so any smoke-build or Playwright E2E failure records an `error_fingerprint` in `.agent/verify-ledger.json` and trips the Circuit Breaker automatically on repeated loops.
+
+---
+
 ## Stage 3: Circuit Breaker & Failure Recovery Protocol
 
 Inspect the JSON output from `verify_engine.py`:
@@ -123,7 +148,13 @@ The circuit breaker trips automatically when the same `error_fingerprint` fails 
 | `verify_engine.py --root . --snapshot "<label>"` | Create a non-destructive Git shadow checkpoint before edits |
 | `verify_engine.py --root . --audit-slop` | Run only the anti-truncation, conflict, debugger, and secret firewall |
 | `verify_engine.py --root . --audit-clean` | Run McCabe CC, CRAP < 10, dead-code, nesting, and DRY duplication audit |
+| `verify_engine.py --root . --audit-tdd` | Verify paired unit test files and public symbol coverage (`TDD_PAIRING_GAP`) |
+| `verify_engine.py --root . --scaffold-test <file>` | Auto-generate deterministic `unittest`/`vitest` stub for a source module |
+| `verify_engine.py --root . --smoke-build` | Execute root-deployable smoke build (`tsc --noEmit` + `npm run build` / native) |
+| `verify_engine.py --root . --scaffold-e2e` | Scaffold hardened Playwright E2E smoke spec (`tests/e2e/smoke.spec.ts`) |
+| `verify_engine.py --root . --e2e` | Execute headless Playwright E2E suite in closed terminal loop |
 | `verify_engine.py --root . --verify` | Run full static + polyglot compilation gate on modified & blast-radius files |
+| `verify_engine.py --root . --verify --smoke-build --audit-tdd --e2e` | Combined runtime gate feeding smoke build & E2E errors into Circuit Breaker |
 | `verify_engine.py --root . --verify --audit-clean` | Run full verification gate together with clean-code complexity & DRY report |
 | `verify_engine.py --root . --verify --test-cmd "<cmd>"` | Run full gate + timeout-guarded test runner with recovery-vault digest |
 | `verify_engine.py --root . --rollback` | Restore working tree to last snapshot and close circuit breaker |

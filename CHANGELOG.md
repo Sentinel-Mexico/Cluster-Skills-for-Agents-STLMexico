@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.13.0] - 2026-11-29
+
+### Agregado
+- **`vibe-verify-governor` (`1.1.0` → `1.2.0`)**: Absorción determinista de las capacidades de `tdd-qa-governor` dentro de `verify_engine.py` (100% Python 3.10+ stdlib):
+  - **Ciclo TDD y Scaffolding de Pruebas Unitarias (`--audit-tdd` y `--scaffold-test <FILE>`)**: Audita el emparejamiento entre módulos de producción y archivos de prueba (`test_<name>.py`, `<name>.test.ts`, `<name>.spec.tsx`) más cobertura de símbolos públicos (`TDD_PAIRING_GAP`), y genera stubs deterministas `unittest` o `vitest`.
+  - **Root-Deployable Smoke Build (`--smoke-build`) y Playwright E2E (`--scaffold-e2e`, `--e2e`)**: Ejecuta compilaciones y builds desde la raíz `/` (`npx tsc --noEmit` + `npm run build` / `validate-skills.sh` / Cargo / Go / `compileall`) y pruebas Playwright E2E atrapando `console.error`, `pageerror` y HTTP `>= 500`, archivando salidas en `.agent/recovery-vault/` e integrándose al *Circuit Breaker* mediante `--verify --smoke-build --audit-tdd --e2e`.
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `vibe-verify-governor`**: Añadido Stage 2.6 y tabla CLI en `SKILL.md`, actualizada `LOCAL_VERSION = "1.2.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/vibe-verify-governor/README.md`, `skills/vibe-verify-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.12.0` → `2.13.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.12.0] - 2026-11-29
 
 ### Agregado

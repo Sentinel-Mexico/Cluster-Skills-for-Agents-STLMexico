@@ -1,13 +1,13 @@
 # Gobernador de Verificación Runtime (`vibe-verify-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Compuerta determinista de verificación en tiempo de ejecución, cortafuegos anti-slop, auditor de Complejidad Ciclomática y CRAP < 10 (`--audit-clean`), compilación por radio de impacto y *circuit breaker* con rollback atómico (`v1.1.0`).
+Compuerta determinista de verificación runtime, cortafuegos anti-slop, auditor de McCabe CC y CRAP < 10 (`--audit-clean`), disciplina TDD cerrada (`--audit-tdd`, `--scaffold-test`), Smoke Build raíz (`--smoke-build`), Playwright E2E (`--e2e`) y *circuit breaker* (`v1.2.0`).
 
 ---
 
@@ -23,6 +23,8 @@ Compuerta determinista de verificación en tiempo de ejecución, cortafuegos ant
 - **Cortafuegos Anti-Slop y Seguridad (`--audit-slop`):** Bloquea comentarios truncados con elipsis, stubs inconclusos, marcadores de conflicto, `debugger`/`breakpoint()`, imports rotos y credenciales de alta entropía ($H \ge 3.65$).
 - **Auditoría Clean Code, Complejidad y CRAP < 10 (`--audit-clean`):** Calcula complejidad ciclomática AST/léxica, índice CRAP cruzando pruebas, profundidad de anidamiento (`> 4`), longitud (`> 65`), aridad (`> 6`), código inalcanzable y clones DRY de 8 líneas.
 - **Compilación Políglota y Radio de Impacto (`--verify`):** Cruza dependientes `in<-` en `.agent/topology-index.json` y verifica sintaxis/tipos en Python (`ast` + `py_compile`), JSON (`json.loads`), Bash (`bash -n`), JS (`node --check`), TypeScript (`tsc --noEmit`) y Rust (`cargo check`).
+- **Ciclo TDD y Scaffolding de Pruebas (`--audit-tdd`, `--scaffold-test`):** Audita el emparejamiento de archivos de prueba unitaria (`test_*.py`, `*.test.ts`) y genera esqueletos `unittest`/`vitest` deterministas para símbolos públicos.
+- **Root Smoke Build y Playwright E2E (`--smoke-build`, `--scaffold-e2e`, `--e2e`):** Ejecuta `npx tsc --noEmit` + `npm run build` (o build nativo) desde `/` y pruebas Playwright E2E atrapando `console.error`, `pageerror` y HTTP `>= 500`, alimentando el *circuit breaker*.
 - **Ejecutor Aislado con Timeout (`--test-cmd`, `--timeout`):** Filtra comandos destructivos, limpia secretos de entorno, aplica límite de tiempo y archiva logs crudos en `.agent/recovery-vault/`.
 - **Circuit Breaker Anti-Espiral (`--rollback`, `--reset-circuit`):** Pasa a estado `OPEN` tras 2 huellas idénticas seguidas o 3 fallos consecutivos, obligando a restaurar snapshot o documentar causa raíz.
 - **Compuerta de Auto-Actualización (24 h):** Incluye [`scripts/check_update.py`](scripts/check_update.py) con caché local y fallback offline silencioso.
@@ -59,7 +61,9 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --snapshot
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-slop
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-clean
 
-# 3. Verificación completa: compilación, Clean Code, radio de impacto y pruebas
+# 3. Verificación completa: TDD, Root Smoke Build, compilación, Clean Code y pruebas
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-tdd
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --smoke-build
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify --audit-clean --test-cmd "bash ./scripts/validate-skills.sh"
 
 # 4. Consultar ledger, revertir al último snapshot o reiniciar circuit breaker
