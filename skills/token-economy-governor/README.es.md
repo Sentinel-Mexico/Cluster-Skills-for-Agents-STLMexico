@@ -1,19 +1,19 @@
 # Gobernador de Economía de Tokens (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.1.0`) con indexación topológica incremental, memoria CodeLedger de sesión anti-relectura, delegación de macros locales, bóveda recuperable de logs y cierres *unslop*.
+Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.2.0`) con indexación topológica incremental, memoria CodeLedger anti-relectura, delegación de macros locales, bóveda recuperable de logs, cierres *unslop* y handoff/resume criptográfico entre agentes (`--handoff` / `--resume`).
 
 ---
 
 ## Resumen
 
-`token-economy-governor` evita escaneos ciegos, relecturas innecesarias y prosa redundante. Mediante `economy_engine.py`, actualiza en $O(\Delta)$ los mapas `.agent/TOPOLOGY_MATRIX.md` y `.agent/topology-index.json`, rastrea archivos tocados en `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delega refactorizaciones repetitivas a `.agent/auto-scripts/` (`--delegate-script`), resguarda logs extensos (`--exec-digest` / `--restore`), compacta instrucciones (`--shrink-doc`) y genera cierres basados en diffs (`--turn-summary` / `--profile`).
+`token-economy-governor` evita escaneos ciegos, relecturas innecesarias, pérdida de contexto por agotamiento de cuota y prosa redundante. Mediante `economy_engine.py`, actualiza en $O(\Delta)$ los mapas `.agent/TOPOLOGY_MATRIX.md`, rastrea archivos en `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delega refactors a `.agent/auto-scripts/` (`--delegate-script`), compila `.agent/HANDOFF.md` sanitizando secretos y validando `tree_sig` (`--handoff` / `--resume`), resguarda logs (`--exec-digest` / `--restore`) y genera cierres basados en diffs (`--turn-summary`).
 
 ---
 
@@ -22,6 +22,7 @@ Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.1.0`)
 - **Mapa Topológico Incremental (`--ensure`, `--sync`):** Detecta archivos agregados o modificados por firma de árbol y actualiza dependencias entre símbolos en $O(\Delta)$.
 - **Consultas de Subgrafos (`--query`):** Extrae solo dependencias directas e inversas a profundidad `--depth` alrededor del archivo a editar.
 - **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persiste `node_sig` SHA-256 y notas de 1 línea en `.agent/session-codeledger.json` (`re_read_needed: false` si no hubo cambios).
+- **Handoff y Reanudación Criptográfica (`--handoff`, `--resume`):** Compila estado L1/L2/L3 (`<300` tokens) en `.agent/HANDOFF.md` + `.agent/handoff-state.json` redactando credenciales/tokens ABCT y validando `tree_sig` al reanudar.
 - **Delegación Mecánica de Scripts (`--delegate-script`):** Ejecuta macros locales confinadas en `.agent/auto-scripts/` (timeout de 60 s) archivando la salida completa en la bóveda.
 - **Cierre *Unslop* y Perfiles (`--turn-summary`, `--profile`):** Emite resúmenes compactos de `git diff --stat` respetando bloques SQL completos (`db-migration-governor`) y tablas de aprobación (`sec-perf-governor`).
 - **Bóveda de Comandos (`--exec-digest`, `--restore`) y Compactación (`--shrink-doc`):** Guarda logs completos en disco mientras compacta archivos guía.
@@ -64,6 +65,11 @@ python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sessi
 # 3. Delegar macro en lote y obtener resumen unslop del turno
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
+
+# 4. Compilar relevo por cuota/contexto y reanudar sesión verificando tree_sig
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+  --handoff --goal "Migrar middleware auth" --completed "Paso 1" --in-progress "Paso 2" --next "Verificar"
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --resume
 ```
 
 ---

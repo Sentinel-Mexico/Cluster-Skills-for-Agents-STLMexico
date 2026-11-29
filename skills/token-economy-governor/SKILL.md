@@ -1,11 +1,11 @@
 ---
 name: token-economy-governor
-description: Bidirectional token and context budget governor. Builds and incrementally patches a repository topology mind map (.agent/TOPOLOGY_MATRIX.md and .agent/topology-index.json) showing every file, its symbols, purpose, and exact cross-file connections, while enforcing high-density output syntax, recoverable command-output digesting, and instruction-file compaction. ALWAYS activate first to minimize input and output token consumption when exploring, modifying, expanding, or testing any codebase.
+description: Bidirectional token and context budget governor. Builds and incrementally patches a repository topology mind map (.agent/TOPOLOGY_MATRIX.md and .agent/topology-index.json) showing every file, its symbols, purpose, and exact cross-file connections, while enforcing high-density output syntax, recoverable command-output digesting, instruction-file compaction, session codeledger tracking, and quota/context-exhaustion cross-agent handoff compilation (--handoff / --resume) via .agent/HANDOFF.md. ALWAYS activate first to minimize input and output token consumption when exploring, modifying, expanding, or testing any codebase.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf
 metadata:
   author: Sentinel Mexico
-  version: "1.1.0"
+  version: "1.2.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/token-economy-governor"
   category: context-and-token-governance
@@ -120,3 +120,25 @@ Immediately revert to **full, unambiguous grammatical sentences** in the user's 
 - Delivering **mandatory executable SQL migration blocks (`UP` + `DOWN`) required by `db-migration-governor`** (must always be delivered 100% complete and untruncated).
 - Presenting **human-in-the-loop security/performance remediation approval tables required by `sec-perf-governor`**.
 - Writing **persistent repository artifacts** outside chat (source code, docstrings, comments, commit messages, `README.md`, `changelog.md`, and pull request descriptions).
+
+---
+
+## PART 3: QUOTA & CONTEXT-EXHAUSTION HANDOFF PROTOCOL (`--handoff` & `--resume`)
+
+1. **When to Trigger `--handoff`:**
+   - When the user asks to prepare a handoff, pause the session, switch AI coding runtimes (Claude Code -> Antigravity / Cursor / Codex), run `/clear`, or when context/token quota is running low:
+     ```bash
+     python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+       --handoff \
+       --goal "Current high-level objective" \
+       --completed "Step A, Step B" \
+       --in-progress "Step C (exact file:line being edited)" \
+       --next "Step D, Step E"
+     ```
+   - Generates `.agent/HANDOFF.md` (`<300` tokens) and `.agent/handoff-state.json`, pulling touched files from `.agent/session-codeledger.json`, latest vault pointer from `.agent/recovery-vault/`, active ADRs/locks from `.agent/spec-locks.json`, and gate verdicts from `.agent/*-ledger.json` while redacting credentials and ABCT tokens (`stl_agt_*`, `stl_*`, `Bearer ...`).
+2. **When to Trigger `--resume` (New Session / Target Agent Bootstrap):**
+   - At the start of a new session if `.agent/HANDOFF.md` or `.agent/handoff-state.json` exists, run:
+     ```bash
+     python3 skills/token-economy-governor/scripts/economy_engine.py --root . --resume
+     ```
+   - Verifies the cryptographic working-tree signature (`tree_sig`) captured at handoff time against disk, alerts if any files changed outside the agent session, and outputs the compact bootstrap payload so work continues immediately without re-reading unchanged files.

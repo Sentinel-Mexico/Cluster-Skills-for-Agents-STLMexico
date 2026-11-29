@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.9.0",
+    "version": "2.10.0",
     "language": "es"
   },
   "categories": [
@@ -88,11 +88,11 @@
     {
       "id": "token-economy-governor",
       "name": "Token Economy Governor",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/token-economy-governor",
-      "description": "Gobernador bidireccional de presupuesto de tokens y contexto (v1.1.0): índice topológico incremental O(Delta), matriz DSM (.agent/TOPOLOGY_MATRIX.md), Session CodeLedger anti-relectura (.agent/session-codeledger.json), delegación de macros (.agent/auto-scripts/), bóveda de recuperación, resumen unslop (--turn-summary) y protocolo de salida de alta densidad.",
+      "description": "Gobernador bidireccional de presupuesto de tokens y contexto (v1.2.0): índice topológico incremental O(Delta), matriz DSM, Session CodeLedger anti-relectura, delegación de macros (.agent/auto-scripts/), handoff/resume criptográfico entre agentes (--handoff / --resume via .agent/HANDOFF.md) con redacción de secretos, bóveda de recuperación y resumen unslop.",
       "authors": ["Sentinel Mexico"],
       "tags": ["token-economy", "topology", "dsm", "context-governance", "compression", "recovery-vault"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "github-copilot", "windsurf"]

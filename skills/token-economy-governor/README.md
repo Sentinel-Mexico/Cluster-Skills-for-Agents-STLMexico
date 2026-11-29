@@ -1,19 +1,19 @@
 # Token Economy Governor (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Bidirectional input and output token budget governor (`v1.1.0`) powered by incremental topological indexing, session CodeLedger anti-reread memory, sandboxed script delegation, recoverable command digests, and unslop turn closures.
+Bidirectional input and output token budget governor (`v1.2.0`) powered by incremental topological indexing, session CodeLedger anti-reread memory, sandboxed script delegation, recoverable command digests, unslop turn closures, and cryptographic cross-agent handoff/resume (`--handoff` / `--resume`).
 
 ---
 
 ## Overview
 
-`token-economy-governor` eliminates blind full-repository scanning, redundant file re-reads, and verbose conversational bloat. Using `economy_engine.py`, it patches `.agent/TOPOLOGY_MATRIX.md` and `.agent/topology-index.json` in $O(\Delta)$, tracks session reads/edits in `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delegates repetitive refactors to `.agent/auto-scripts/` (`--delegate-script`), archives noisy logs (`--exec-digest` / `--restore`), compacts instruction files (`--shrink-doc`), and enforces unslop verified turn summaries (`--turn-summary` / `--profile`).
+`token-economy-governor` eliminates blind full-repository scanning, redundant file re-reads, quota-exhaustion session loss, and verbose conversational bloat. Using `economy_engine.py`, it patches `.agent/TOPOLOGY_MATRIX.md` in $O(\Delta)$, tracks session reads/edits in `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delegates repetitive refactors to `.agent/auto-scripts/` (`--delegate-script`), compiles secret-redacted `.agent/HANDOFF.md` & verifies `tree_sig` on resume (`--handoff` / `--resume`), archives noisy logs (`--exec-digest` / `--restore`), and enforces unslop turn summaries (`--turn-summary` / `--profile`).
 
 ---
 
@@ -22,6 +22,7 @@ Bidirectional input and output token budget governor (`v1.1.0`) powered by incre
 - **Incremental Topology Mind Map (`--ensure`, `--sync`):** Detects modified files via fast content/tree signatures and updates cross-file symbol dependency maps in $O(\Delta)$.
 - **Targeted Subgraph Querying (`--query`):** Extracts only direct callers/callees at controlled `--depth` around a target file before editing.
 - **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persists SHA-256 `node_sig` and 1-line state notes in `.agent/session-codeledger.json` (`re_read_needed: false` when unchanged).
+- **Cross-Agent Handoff & Cryptographic Resume (`--handoff`, `--resume`):** Compiles `<300`-token L1/L2/L3 state into `.agent/HANDOFF.md` + `.agent/handoff-state.json` (redacting credentials/ABCT tokens) and verifies `tree_sig` on next-session bootstrap.
 - **Mechanical Script Delegation (`--delegate-script`):** Executes batch scripts strictly inside `.agent/auto-scripts/` (60s timeout) with vault log archiving.
 - **Unslop Turn Closure & Profiles (`--turn-summary`, `--profile`):** Emits compact `git diff --stat` JSON verdicts while preserving `db-migration-governor` SQL blocks and `sec-perf-governor` approval tables (`Clarity Override`).
 - **Recoverable Command Digest Vault (`--exec-digest`, `--restore`) & Compaction (`--shrink-doc`):** Captures verbose logs in full on disk while compacting markdown contracts.
@@ -64,6 +65,11 @@ python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sessi
 # 3. Delegate batch refactor script & emit unslop turn diff summary
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
+
+# 4. Compile quota/context handoff & cryptographically resume session
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+  --handoff --goal "Migrate auth middleware" --completed "Step 1" --in-progress "Step 2" --next "Verify"
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --resume
 ```
 
 ---

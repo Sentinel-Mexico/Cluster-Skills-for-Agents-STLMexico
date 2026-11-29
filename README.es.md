@@ -1,6 +1,6 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-2.9.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.10.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -44,7 +44,7 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 | [`seo-aeo-geo-content-architect`](skills/seo-aeo-geo-content-architect/README.es.md) ([SKILL](skills/seo-aeo-geo-content-architect/SKILL.md)) | `contenido` | `1.0.0` | Arquitecto SEO, AEO y GEO con auditoría de chunking RAG, reglas GEO-bench, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
 | [`spec-lock-governor`](skills/spec-lock-governor/README.es.md) ([SKILL](skills/spec-lock-governor/SKILL.md)) | `gobernanza` | `1.1.0` | Congelamiento de contratos AST/políglotas, gestión de ADRs (`--record-adr`), compilador de handoff (`.agent/CONTEXT_HANDOFF.md`) y escudo del plano de control. |
 | [`theme-style-governor`](skills/theme-style-governor/README.es.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.0.0` | Gobernador universal de arquitectura visual (`styles/` o `themes/`), paridad `light`/`dark` adaptable al SO, contraste WCAG AA y blindaje 100% responsivo. |
-| [`token-economy-governor`](skills/token-economy-governor/README.es.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.1.0` | Gobernador bidireccional de tokens con mapa topológico DSM, Session CodeLedger anti-relectura, delegación en `.agent/auto-scripts/`, bóveda y resumen unslop `--turn-summary`. |
+| [`token-economy-governor`](skills/token-economy-governor/README.es.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.2.0` | Gobernador bidireccional de tokens con mapa DSM, Session CodeLedger, delegación `.agent/auto-scripts/`, handoff/resume criptográfico (`--handoff`/`--resume`) y resumen `--turn-summary`. |
 | [`version-sync`](skills/version-sync/README.es.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.0.0` | Sincronizador universal de versiones y auditor de *drift* conectado a `.agent/semver-ledger.json` protegiendo históricos y lockfiles. |
 | [`vibe-verify-governor`](skills/vibe-verify-governor/README.es.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.0.0` | Compuerta determinista runtime, cortafuegos anti-slop/secretos (`--audit-slop`), compilación por radio de impacto, pruebas con timeout y *circuit breaker* con rollback. |
 

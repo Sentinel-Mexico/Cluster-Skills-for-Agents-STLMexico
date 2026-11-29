@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Token Economy Governor — Deterministic Topology & Bidirectional Compression Engine
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.2.0)
 
 Subsystems:
 1. O(Delta) Incremental Repository Topology Index (.agent/topology-index.json)
@@ -14,6 +14,7 @@ Subsystems:
 8. Session CodeLedger Memory (--record-touch / --session-ledger)
 9. Mechanical Task Script Delegation (--delegate-script)
 10. Unslop Turn Diff Summary (--turn-summary)
+11. Cross-Agent Session Handoff & Cryptographic Resume (--handoff / --resume)
 """
 
 import argparse
@@ -1124,6 +1125,244 @@ def generate_turn_summary(root: Path) -> Dict[str, Any]:
     }
 
 
+HANDOFF_SECRET_REDACT_RE = re.compile(
+    r"(stl_agt_[a-zA-Z0-9_]+|stl_[a-fA-F0-9]{10,}|Bearer\s+[A-Za-z0-9\-._~+/]+=*|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9\-_]{20,})"
+)
+
+
+def redact_sensitive_tokens(text: str) -> str:
+    return HANDOFF_SECRET_REDACT_RE.sub("[REDACTED_CREDENTIAL]", text)
+
+
+def compute_working_tree_signature(root: Path) -> Dict[str, Any]:
+    """Computes a deterministic signature of HEAD + modified tracked/untracked files to detect drift between sessions."""
+    git_head = "NO_GIT"
+    modified_hashes: Dict[str, str] = {}
+    try:
+        p_head = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5
+        )
+        if p_head.returncode == 0:
+            git_head = p_head.stdout.strip()
+
+        p_stat = subprocess.run(
+            ["git", "status", "--porcelain", "-uall"],
+            cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10
+        )
+        if p_stat.returncode == 0:
+            for line in p_stat.stdout.splitlines():
+                if len(line) < 4:
+                    continue
+                raw_path = line[3:].strip().split(" -> ")[-1].strip('"')
+                fpath = root / raw_path
+                if fpath.exists() and fpath.is_file() and fpath.stat().st_size < 2 * 1024 * 1024:
+                    rel = Path(raw_path).as_posix()
+                    if not rel.startswith(".agent/"):
+                        modified_hashes[rel] = hashlib.sha256(fpath.read_bytes()).hexdigest()[:16]
+    except Exception:
+        pass
+
+    canonical = json.dumps({"head": git_head, "files": modified_hashes}, sort_keys=True)
+    tree_sig = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+    return {"git_head": git_head, "tree_sig": tree_sig, "modified_files": modified_hashes}
+
+
+def compile_session_handoff(
+    root: Path,
+    goal: str,
+    completed: str = "",
+    in_progress: str = "",
+    next_steps: str = ""
+) -> Dict[str, Any]:
+    """
+    Compiles a <300-token cross-session & cross-agent handoff package (.agent/HANDOFF.md + .agent/handoff-state.json)
+    implementing L1 (ephemeral trace) -> L2 (ledger gates) -> L3 (ADRs & locked contracts) compression.
+    """
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tree_state = compute_working_tree_signature(root)
+
+    # L1: Session CodeLedger & latest Recovery-Vault pointer
+    codeledger_path = agent_dir / "session-codeledger.json"
+    touched_entries: Dict[str, Any] = {}
+    if codeledger_path.exists():
+        try:
+            touched_entries = json.loads(codeledger_path.read_text(encoding="utf-8")).get("files", {})
+        except Exception:
+            touched_entries = {}
+
+    vault_dir = agent_dir / "recovery-vault"
+    latest_vault_key: Optional[str] = None
+    if vault_dir.is_dir():
+        vault_files = sorted(vault_dir.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if vault_files:
+            latest_vault_key = f"vault:{vault_files[0].stem}"
+
+    # L2: Active Governance Gates Summary
+    gate_files = [
+        ("spec-locks.json", ("spec_lock_gate",)),
+        ("backend-ledger.json", ("backend_gate",)),
+        ("interface-ledger.json", ("interface_gate",)),
+        ("db-schema-ledger.json", ("db_gate",)),
+        ("verify-ledger.json", ("last_verdict", "verdict")),
+        ("sec-perf-ledger.json", ("audit_gate", "sec_perf_gate", "gate_status")),
+        ("semver-ledger.json", ("current_version",)),
+    ]
+    gates_snapshot: Dict[str, str] = {}
+    for fname, keys in gate_files:
+        fp = agent_dir / fname
+        if fp.exists():
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                val = next((data.get(k) for k in keys if data.get(k) is not None), "ACTIVE")
+                gates_snapshot[fname.replace(".json", "")] = str(val)
+            except Exception:
+                gates_snapshot[fname.replace(".json", "")] = "ERROR"
+
+    # L3: Active ADRs and Locked Features from spec-locks.json
+    active_adrs: List[str] = []
+    locked_features: List[str] = []
+    spec_path = agent_dir / "spec-locks.json"
+    if spec_path.exists():
+        try:
+            sdata = json.loads(spec_path.read_text(encoding="utf-8"))
+            locked_features = sorted(sdata.get("feature_locks", {}).keys())
+            for adr_id, adr in sorted(sdata.get("adrs", {}).items()):
+                if adr.get("status") == "ACCEPTED":
+                    active_adrs.append(f"{adr_id}: {adr.get('title')}")
+        except Exception:
+            pass
+
+    clean_goal = redact_sensitive_tokens(goal or "Continue active vibecoding development cycle")
+    comp_list = [redact_sensitive_tokens(x.strip()) for x in completed.split(",") if x.strip()]
+    in_prog_str = redact_sensitive_tokens(in_progress.strip()) if in_progress else "None"
+    next_list = [redact_sensitive_tokens(x.strip()) for x in next_steps.split(",") if x.strip()]
+
+    handoff_state = {
+        "schema_version": "1.2.0",
+        "repository": root.name,
+        "created_at": now_iso,
+        "git_head": tree_state["git_head"],
+        "tree_sig": tree_state["tree_sig"],
+        "modified_files": tree_state["modified_files"],
+        "goal": clean_goal,
+        "tasks": {
+            "completed": comp_list,
+            "in_progress": in_prog_str,
+            "next_steps": next_list
+        },
+        "session_touched_files": {
+            k: {"node_sig": v.get("node_sig"), "note": redact_sensitive_tokens(str(v.get("note", "")))}
+            for k, v in list(touched_entries.items())[-15:]
+        },
+        "latest_vault_pointer": latest_vault_key,
+        "gates_snapshot": gates_snapshot,
+        "locked_features": locked_features,
+        "active_adrs": active_adrs
+    }
+
+    (agent_dir / "handoff-state.json").write_text(json.dumps(handoff_state, indent=2), encoding="utf-8")
+
+    md_lines = [
+        f"# SESSION HANDOFF :: `{root.name}`",
+        f"> Created: `{now_iso}` | HEAD: `{tree_state['git_head']}` | TreeSig: `{tree_state['tree_sig']}` | LatestVault: `{latest_vault_key or 'none'}`",
+        "",
+        "## 1. Objective & Task State",
+        f"- **Goal:** {clean_goal}",
+        f"- **In-Progress (`[/]`):** {in_prog_str}",
+    ]
+    for item in comp_list[:6]:
+        md_lines.append(f"- **Completed (`[x]`):** {item}")
+    for item in next_list[:6]:
+        md_lines.append(f"- **Next (`[ ]`):** {item}")
+
+    md_lines.extend([
+        "",
+        "## 2. Modified & Indexed Session Files (Do Not Re-Read Unchanged)",
+    ])
+    if not tree_state["modified_files"] and not touched_entries:
+        md_lines.append("- _Clean working tree._")
+    else:
+        for rel_p, f_hash in list(tree_state["modified_files"].items())[:8]:
+            note = touched_entries.get(rel_p, {}).get("note", "dirty working tree file")
+            md_lines.append(f"- `{rel_p}` (`sig:{f_hash[:8]}`) — {redact_sensitive_tokens(str(note))[:70]}")
+        if len(tree_state["modified_files"]) > 8:
+            md_lines.append(f"- _(+{len(tree_state['modified_files']) - 8} more in `.agent/handoff-state.json`)_")
+
+    md_lines.extend([
+        "",
+        "## 3. Active Gates & Architectural Constraints (L2/L3)",
+        "- **Gates:** " + (", ".join(f"`{k}={v}`" for k, v in gates_snapshot.items()) or "`none`"),
+        "- **Locked Features:** " + (", ".join(f"`{f}`" for f in locked_features[:6]) or "`none`"),
+        "- **Active ADRs:** " + (" | ".join(active_adrs[:5]) or "`none`"),
+        "",
+        "## 4. Target Agent Resume Command",
+        "```bash",
+        "python3 skills/token-economy-governor/scripts/economy_engine.py --root . --resume",
+        "```"
+    ])
+
+    md_text = "\n".join(md_lines) + "\n"
+    if len(md_text) // 4 >= 300:
+        resume_block = "\n".join(md_lines[-5:]) + "\n"
+        budget_head = 1150 - len(resume_block)
+        md_text = md_text[:max(200, budget_head)].rsplit("\n", 1)[0] + "\n\n" + resume_block
+
+    handoff_md_path = agent_dir / "HANDOFF.md"
+    handoff_md_path.write_text(md_text, encoding="utf-8")
+    return {
+        "status": "handoff_compiled",
+        "handoff_markdown": ".agent/HANDOFF.md",
+        "handoff_json": ".agent/handoff-state.json",
+        "estimated_tokens": max(1, len(md_text) // 4),
+        "tree_sig": tree_state["tree_sig"],
+        "modified_files_count": len(tree_state["modified_files"])
+    }
+
+
+def resume_from_handoff(root: Path) -> Dict[str, Any]:
+    """
+    Validates working-tree integrity against `.agent/handoff-state.json` and returns a high-density
+    bootstrap payload so a new session or target agent can resume work with zero context re-reads.
+    """
+    state_path = root / ".agent" / "handoff-state.json"
+    if not state_path.exists():
+        return {"status": "no_handoff_found", "detail": "No `.agent/handoff-state.json` present. Run `--ensure` to start normally."}
+
+    saved = json.loads(state_path.read_text(encoding="utf-8"))
+    curr_tree = compute_working_tree_signature(root)
+
+    saved_files = saved.get("modified_files", {})
+    curr_files = curr_tree.get("modified_files", {})
+    drifted_since_handoff: List[str] = []
+
+    for rel_p in sorted(set(saved_files.keys()) | set(curr_files.keys())):
+        if saved_files.get(rel_p) != curr_files.get(rel_p):
+            drifted_since_handoff.append(rel_p)
+
+    tree_intact = (saved.get("tree_sig") == curr_tree["tree_sig"]) and not drifted_since_handoff
+    return {
+        "status": "resumed_verified" if tree_intact else "resumed_with_external_drift",
+        "tree_intact": tree_intact,
+        "external_changes_since_handoff": drifted_since_handoff,
+        "handoff_created_at": saved.get("created_at"),
+        "goal": saved.get("goal"),
+        "tasks": saved.get("tasks"),
+        "gates_snapshot": saved.get("gates_snapshot"),
+        "locked_features": saved.get("locked_features"),
+        "active_adrs": saved.get("active_adrs"),
+        "already_indexed_files": saved.get("session_touched_files"),
+        "latest_vault_pointer": saved.get("latest_vault_pointer"),
+        "directive": (
+            "Working tree matches handoff signature 100%. Continue directly from `tasks.in_progress` and `tasks.next_steps` without re-reading unchanged files."
+            if tree_intact else
+            f"WARNING: Files {drifted_since_handoff} were modified outside the agent session after handoff. Inspect only those delta files before continuing."
+        )
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Token Economy Governor — Topology & Compression Engine")
     parser.add_argument("--root", type=str, default=".", help="Repository root directory")
@@ -1144,6 +1383,12 @@ def main() -> int:
     parser.add_argument("--session-ledger", action="store_true", help="Inspect .agent/session-codeledger.json freshness")
     parser.add_argument("--delegate-script", type=str, help="Execute a script inside .agent/auto-scripts/ with 60s timeout and vault digest")
     parser.add_argument("--turn-summary", action="store_true", help="Emit ultra-compact git diff summary for unslop turn closure")
+    parser.add_argument("--handoff", action="store_true", help="Compile <300-token .agent/HANDOFF.md and .agent/handoff-state.json")
+    parser.add_argument("--goal", type=str, default="", help="High-level objective for --handoff")
+    parser.add_argument("--completed", type=str, default="", help="Comma-separated completed steps for --handoff")
+    parser.add_argument("--in-progress", type=str, default="", help="Current active step for --handoff")
+    parser.add_argument("--next", type=str, default="", help="Comma-separated next steps for --handoff")
+    parser.add_argument("--resume", action="store_true", help="Verify tree_sig and bootstrap from .agent/handoff-state.json")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -1157,6 +1402,23 @@ def main() -> int:
 
     if args.profile:
         print(json.dumps(configure_syntax_profile(root, args.profile), indent=2))
+        return 0
+
+    if args.handoff:
+        print(json.dumps(
+            compile_session_handoff(
+                root,
+                goal=args.goal,
+                completed=args.completed,
+                in_progress=args.in_progress,
+                next_steps=args.next
+            ),
+            indent=2
+        ))
+        return 0
+
+    if args.resume:
+        print(json.dumps(resume_from_handoff(root), indent=2))
         return 0
 
     if args.record_touch:

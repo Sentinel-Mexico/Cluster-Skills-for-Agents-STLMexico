@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.10.0] - 2026-11-29
+
+### Agregado
+- **`token-economy-governor` (`1.1.0` → `1.2.0`)**: Compilador determinista de relevo entre sesiones y reanudación criptográfica por agotamiento de cuota o ventana de contexto:
+  - **Cross-Agent Handoff Compiler (`--handoff`)**: Genera `.agent/HANDOFF.md` (`<300` tokens) y `.agent/handoff-state.json` consolidando jerarquía `L1` (`session-codeledger.json` + último puntero `.agent/recovery-vault/`), `L2` (estado de compuertas `.agent/*-ledger.json`) y `L3` (ADRs `ACCEPTED` y `feature_locks`), con redacción automática de credenciales y tokens ABCT (`stl_agt_*`, `stl_*`, `Bearer`, `ghp_*`, `sk-*` → `[REDACTED_CREDENTIAL]`).
+  - **Cryptographic Resume & Drift Detector (`--resume`)**: Calcula y verifica `tree_sig` (`HEAD` + archivos modificados/no rastreados) al iniciar una nueva sesión o cambiar de runtime, alertando si hubo cambios manuales externos fuera de sesión.
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `token-economy-governor`**: Actualizada `LOCAL_VERSION = "1.2.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.9.0` → `2.10.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.9.0] - 2026-11-29
 
 ### Agregado
