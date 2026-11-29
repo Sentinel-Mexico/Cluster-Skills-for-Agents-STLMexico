@@ -1,29 +1,31 @@
 # Gobernador de Economía de Tokens (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.0.0`) basado en indexación topológica incremental, bóveda recuperable de logs y perfiles sintácticos de alta densidad.
+Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.1.0`) con indexación topológica incremental, memoria CodeLedger de sesión anti-relectura, delegación de macros locales, bóveda recuperable de logs y cierres *unslop*.
 
 ---
 
 ## Resumen
 
-`token-economy-governor` evita escaneos ciegos de todo el repositorio y salidas de terminal saturadas. Mediante `economy_engine.py`, mantiene de forma incremental (en $O(\Delta)$ por cambio) los mapas `.agent/TOPOLOGY_MATRIX.md` y `.agent/topology-index.json`, resguarda salidas extensas en una bóveda recuperable (`--exec-digest` / `--restore`), compacta archivos de instrucciones (`--shrink-doc`) y ajusta el formato de respuesta (`--profile`).
+`token-economy-governor` evita escaneos ciegos, relecturas innecesarias y prosa redundante. Mediante `economy_engine.py`, actualiza en $O(\Delta)$ los mapas `.agent/TOPOLOGY_MATRIX.md` y `.agent/topology-index.json`, rastrea archivos tocados en `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delega refactorizaciones repetitivas a `.agent/auto-scripts/` (`--delegate-script`), resguarda logs extensos (`--exec-digest` / `--restore`), compacta instrucciones (`--shrink-doc`) y genera cierres basados en diffs (`--turn-summary` / `--profile`).
 
 ---
 
 ## Capacidades Clave
 
-- **Mapa Topológico Incremental (`--ensure`, `--sync`):** Detecta únicamente archivos agregados o modificados por firma de árbol y actualiza dependencias entre símbolos en $O(\Delta)$.
+- **Mapa Topológico Incremental (`--ensure`, `--sync`):** Detecta archivos agregados o modificados por firma de árbol y actualiza dependencias entre símbolos en $O(\Delta)$.
 - **Consultas de Subgrafos (`--query`):** Extrae solo dependencias directas e inversas a profundidad `--depth` alrededor del archivo a editar.
-- **Bóveda de Recuperación de Comandos (`--exec-digest`, `--restore`):** Guarda en disco logs completos de pruebas/builds y entrega resúmenes compactos al contexto activo.
-- **Compactación Documental (`--shrink-doc`):** Reduce verbosidad redundante en archivos guía e instrucciones recurrentes.
-- **Perfiles de Salida (`--profile`):** Estandariza respuestas telegráficas de ingeniería para ahorrar tokens de salida.
+- **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persiste `node_sig` SHA-256 y notas de 1 línea en `.agent/session-codeledger.json` (`re_read_needed: false` si no hubo cambios).
+- **Delegación Mecánica de Scripts (`--delegate-script`):** Ejecuta macros locales confinadas en `.agent/auto-scripts/` (timeout de 60 s) archivando la salida completa en la bóveda.
+- **Cierre *Unslop* y Perfiles (`--turn-summary`, `--profile`):** Emite resúmenes compactos de `git diff --stat` respetando bloques SQL completos (`db-migration-governor`) y tablas de aprobación (`sec-perf-governor`).
+- **Bóveda de Comandos (`--exec-digest`, `--restore`) y Compactación (`--shrink-doc`):** Guarda logs completos en disco mientras compacta archivos guía.
+- **Compuerta de Auto-Actualización (24 h):** Incluye [`scripts/check_update.py`](scripts/check_update.py) con caché local y fallback offline silencioso.
 
 ---
 
@@ -31,11 +33,13 @@ Gobernador bidireccional de presupuesto de tokens de entrada y salida (`v1.0.0`)
 
 ```text
 token-economy-governor/
-├── SKILL.md                      # Contrato canónico YAML y reglas bidireccionales
+├── SKILL.md                      # Contrato canónico YAML y reglas bidireccionales unslop
 ├── README.md                     # Documentación principal en inglés
 ├── README.es.md                  # Espejo de documentación en español
 ├── scripts/
-│   └── economy_engine.py         # Motor de topología DSM, bóveda y compactación
+│   ├── check_update.py           # Compuerta de verificación de versión (24 h)
+│   └── economy_engine.py         # Motor de topología DSM, CodeLedger, delegación y bóveda
+├── assets/                       # Directorio de caché local y recursos runtime
 └── references/
     └── REFERENCE.md              # Esquema topológico, protocolo de bóveda y perfiles
 ```
@@ -45,18 +49,21 @@ token-economy-governor/
 ## Uso y Comandos CLI
 
 ```bash
+# 0. Verificar actualizaciones de la skill
+python3 skills/token-economy-governor/scripts/check_update.py --soft
+
 # 1. Inicializar o sincronizar incrementalmente el mapa topológico
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --ensure
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sync
 
-# 2. Consultar subgrafo de dependencias de un módulo
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --query --target scripts/install-skill.sh --depth 2
+# 2. Registrar archivo tocado y consultar el CodeLedger antes de releer
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+  --record-touch src/app.py --action read --note "Middleware auth verificado"
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
 
-# 3. Ejecutar comando ruidoso a través de la bóveda recuperable
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --exec-digest "bash ./scripts/validate-skills.sh"
-
-# 4. Consultar perfil sintáctico recomendado
-python3 skills/token-economy-governor/scripts/economy_engine.py --profile
+# 3. Delegar macro en lote y obtener resumen unslop del turno
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
 ```
 
 ---

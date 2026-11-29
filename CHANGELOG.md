@@ -5,6 +5,20 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.7.0] - 2026-11-29
+
+### Agregado
+- **`token-economy-governor` (`1.0.0` → `1.1.0`)**: Nuevas capacidades deterministas para economía bidireccional de tokens:
+  - **Session CodeLedger (`--record-touch`, `--session-ledger`)**: Memoria de archivos leídos/modificados por sesión en `.agent/session-codeledger.json` con firma SHA-256 `node_sig` y bandera `"re_read_needed": false` para evitar relecturas redundantes.
+  - **Delegación Mecánica de Scripts (`--delegate-script`)**: Ejecución confinada en `.agent/auto-scripts/` (timeout `60s`) con respaldo completo en `.agent/recovery-vault/` y retorno de digest JSON compacto.
+  - **Cierre *Unslop* (`--turn-summary`)**: Resumen ultracompacto con `git status --porcelain`, `git diff --stat` y perfil activo para cerrar turnos basándose en hechos de terminal y rutas tocadas.
+  - **Compuerta de Actualización (`scripts/check_update.py`)**: Script estándar con caché de 24 h en `assets/`.
+
+### Cambiado
+- **Automatic Clarity Override en `token-economy-governor`**: Añadidas excepciones explícitas para entregar sin truncamiento bloques SQL (`UP` + `DOWN`) exigidos por `db-migration-governor` y tablas de aprobación humana exigidas por `sec-perf-governor`, conservando intactas todas las firmas y flags bloqueados por `spec-lock-governor`.
+- **Catálogo y documentación bilingüe**: Actualizada la versión de `token-economy-governor` a `1.1.0` en `catalog.json`, `skills/token-economy-governor/README.md`, `skills/token-economy-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.6.0` → `2.7.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.6.0] - 2026-11-29
 
 ### Agregado

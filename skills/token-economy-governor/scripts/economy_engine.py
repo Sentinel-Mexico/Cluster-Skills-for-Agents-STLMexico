@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Token Economy Governor — Deterministic Topology & Bidirectional Compression Engine
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
 
 Subsystems:
 1. O(Delta) Incremental Repository Topology Index (.agent/topology-index.json)
@@ -11,6 +11,9 @@ Subsystems:
 5. Deterministic Instruction & Memory Document Compactor (--shrink-doc)
 6. Persistent Output Syntax Profile Manager (--profile)
 7. Autonomous Git Hook Binder (--bind-hooks)
+8. Session CodeLedger Memory (--record-touch / --session-ledger)
+9. Mechanical Task Script Delegation (--delegate-script)
+10. Unslop Turn Diff Summary (--turn-summary)
 """
 
 import argparse
@@ -877,6 +880,250 @@ def bind_git_hooks(root: Path, script_path: Path) -> Dict[str, Any]:
     return {"status": "bound", "hooks": bound_hooks}
 
 
+def record_session_touch(
+    root: Path,
+    rel_path: str,
+    note: str = "",
+    action: str = "modified"
+) -> Dict[str, Any]:
+    """Records a read/modified file touch in `.agent/session-codeledger.json` with SHA-256 node_sig."""
+    target = (root / rel_path).resolve()
+    try:
+        norm_rel = target.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return {"error": f"Path outside repository root blocked: {rel_path}"}
+
+    if not target.exists() or not target.is_file():
+        return {"error": f"Target file not found: {rel_path}"}
+
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    ledger_path = agent_dir / "session-codeledger.json"
+
+    ledger: Dict[str, Any] = {
+        "schema_version": "1.1.0",
+        "repository": root.resolve().name,
+        "updated_at": None,
+        "files": {}
+    }
+    if ledger_path.exists():
+        try:
+            loaded = json.loads(ledger_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                ledger.update(loaded)
+        except Exception:
+            pass
+
+    files_map = ledger.setdefault("files", {})
+    node_sig, fsize, _ = compute_node_signature(target)
+    prev_entry = files_map.get(norm_rel)
+    unchanged = bool(prev_entry and prev_entry.get("node_sig") == node_sig)
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    files_map[norm_rel] = {
+        "node_sig": node_sig,
+        "size": fsize,
+        "action": action,
+        "note": note.strip() or (prev_entry.get("note", "") if prev_entry else ""),
+        "touched_at": now_iso
+    }
+    ledger["updated_at"] = now_iso
+    ledger_path.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
+
+    return {
+        "status": "recorded",
+        "file": norm_rel,
+        "node_sig": node_sig,
+        "action": action,
+        "unchanged_since_last_touch": unchanged,
+        "re_read_needed": False,
+        "total_session_files": len(files_map)
+    }
+
+
+def read_session_ledger(root: Path) -> Dict[str, Any]:
+    """Audits `.agent/session-codeledger.json` against disk SHA-256 to skip redundant re-reads."""
+    ledger_path = root / ".agent" / "session-codeledger.json"
+    if not ledger_path.exists():
+        return {
+            "status": "empty",
+            "total_tracked": 0,
+            "fresh_count": 0,
+            "stale_count": 0,
+            "entries": {}
+        }
+
+    try:
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {"error": f"Failed to parse session-codeledger.json: {exc}"}
+
+    entries_out: Dict[str, Any] = {}
+    fresh_count = 0
+    stale_count = 0
+
+    for rel_path, meta in sorted(ledger.get("files", {}).items()):
+        fpath = (root / rel_path).resolve()
+        if not fpath.exists() or not fpath.is_file():
+            entries_out[rel_path] = {
+                "status": "deleted",
+                "re_read_needed": True,
+                "action": meta.get("action"),
+                "note": meta.get("note", "")
+            }
+            stale_count += 1
+            continue
+
+        disk_sig, _, _ = compute_node_signature(fpath)
+        is_fresh = (disk_sig == meta.get("node_sig"))
+        if is_fresh:
+            fresh_count += 1
+        else:
+            stale_count += 1
+
+        entries_out[rel_path] = {
+            "status": "fresh" if is_fresh else "stale_on_disk",
+            "re_read_needed": not is_fresh,
+            "node_sig": disk_sig,
+            "action": meta.get("action"),
+            "note": meta.get("note", ""),
+            "touched_at": meta.get("touched_at")
+        }
+
+    return {
+        "status": "ok",
+        "updated_at": ledger.get("updated_at"),
+        "total_tracked": len(entries_out),
+        "fresh_count": fresh_count,
+        "stale_count": stale_count,
+        "entries": entries_out
+    }
+
+
+def delegate_local_script(
+    root: Path,
+    script_ref: str,
+    timeout_sec: int = 60
+) -> Dict[str, Any]:
+    """
+    Executes a bounded mechanical script strictly inside `.agent/auto-scripts/`,
+    archives full stdout/stderr in `.agent/recovery-vault/`, and returns a compact JSON digest.
+    """
+    auto_dir = (root / ".agent" / "auto-scripts").resolve()
+    auto_dir.mkdir(parents=True, exist_ok=True)
+
+    cleaned = script_ref.strip()
+    prefix = ".agent/auto-scripts/"
+    if cleaned.startswith(prefix):
+        cleaned = cleaned[len(prefix):]
+
+    if not cleaned or Path(cleaned).is_absolute():
+        return {"status": "error", "exit_code": 1, "error": f"Invalid auto-script reference: {script_ref}"}
+
+    target = (auto_dir / cleaned).resolve()
+    if not target.is_relative_to(auto_dir):
+        return {"status": "error", "exit_code": 1, "error": f"Path traversal outside .agent/auto-scripts/ blocked: {script_ref}"}
+    if not target.exists() or not target.is_file():
+        return {"status": "error", "exit_code": 1, "error": f"Auto-script not found: .agent/auto-scripts/{cleaned}"}
+
+    ext = target.suffix.lower()
+    if ext == ".py":
+        argv = [sys.executable, str(target)]
+    elif ext == ".sh":
+        argv = ["bash", str(target)]
+    elif ext in {".js", ".mjs"}:
+        argv = ["node", str(target)]
+    else:
+        argv = [str(target)]
+
+    try:
+        proc = subprocess.run(
+            argv,
+            cwd=str(root),
+            shell=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            timeout=timeout_sec
+        )
+        exit_code = proc.returncode
+        raw_output = proc.stdout or ""
+    except subprocess.TimeoutExpired as exc:
+        exit_code = 124
+        raw_output = (exc.stdout or "") + f"\n[TIMEOUT] Script exceeded {timeout_sec}s limit."
+
+    vault_dir = root / ".agent" / "recovery-vault"
+    vault_dir.mkdir(parents=True, exist_ok=True)
+    vault_id = hashlib.sha256(raw_output.encode("utf-8")).hexdigest()[:12]
+    vault_file = vault_dir / f"{vault_id}.log"
+    vault_file.write_text(raw_output, encoding="utf-8")
+
+    clean_output = ANSI_STRIP_RE.sub("", raw_output)
+    lines = clean_output.splitlines()
+    digest = "\n".join(lines[:30]) if len(lines) <= 30 else "\n".join(lines[:15] + [f"... [+{len(lines) - 25} lines archived -> vault:{vault_id}] ..."] + lines[-10:])
+    raw_tokens_est = max(1, len(raw_output) // 4)
+    comp_tokens_est = max(1, len(digest) // 4)
+    saved_pct = round((1.0 - (comp_tokens_est / raw_tokens_est)) * 100, 1) if raw_tokens_est > comp_tokens_est else 0.0
+
+    return {
+        "status": "completed" if exit_code == 0 else "failed",
+        "script": target.relative_to(root.resolve()).as_posix(),
+        "exit_code": exit_code,
+        "vault_key": f"vault:{vault_id}",
+        "total_lines": len(lines),
+        "token_footprint": f"{raw_tokens_est}->{comp_tokens_est} (-{saved_pct}%)",
+        "digest": digest
+    }
+
+
+def generate_turn_summary(root: Path) -> Dict[str, Any]:
+    """Returns ultra-compact git diff & modified file stats for unslop verified turn closure."""
+    profile_info = configure_syntax_profile(root, "status")
+    active_profile = profile_info.get("active_profile", "telegraphic")
+
+    modified_files: List[str] = []
+    diff_stat = ""
+
+    try:
+        st_proc = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(root),
+            shell=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10
+        )
+        if st_proc.returncode == 0:
+            for line in st_proc.stdout.splitlines():
+                if len(line) >= 4:
+                    path_str = line[3:].strip().split(" -> ")[-1].strip('"')
+                    modified_files.append(path_str)
+
+        df_proc = subprocess.run(
+            ["git", "diff", "--stat"],
+            cwd=str(root),
+            shell=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10
+        )
+        if df_proc.returncode == 0 and df_proc.stdout.strip():
+            diff_lines = [l.strip() for l in df_proc.stdout.strip().splitlines()]
+            diff_stat = diff_lines[-1] if diff_lines else ""
+    except Exception:
+        pass
+
+    return {
+        "active_syntax_profile": active_profile,
+        "total_changed_files": len(modified_files),
+        "modified_files": modified_files[:20],
+        "diff_stat": diff_stat or "clean_or_untracked_only"
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Token Economy Governor — Topology & Compression Engine")
     parser.add_argument("--root", type=str, default=".", help="Repository root directory")
@@ -891,6 +1138,12 @@ def main() -> int:
     parser.add_argument("--shrink-doc", type=str, help="Compact a Markdown instruction/memory file with recovery-vault backup")
     parser.add_argument("--profile", type=str, help="Get or set output syntax profile (standard|streamlined|telegraphic|atomic|symbolic|status)")
     parser.add_argument("--bind-hooks", action="store_true", help="Bind Git hooks for automatic topology synchronization")
+    parser.add_argument("--record-touch", type=str, help="Record read/modified file touch in .agent/session-codeledger.json")
+    parser.add_argument("--note", type=str, default="", help="1-line summary note for --record-touch")
+    parser.add_argument("--action", choices=["read", "modified"], default="modified", help="Touch type for --record-touch")
+    parser.add_argument("--session-ledger", action="store_true", help="Inspect .agent/session-codeledger.json freshness")
+    parser.add_argument("--delegate-script", type=str, help="Execute a script inside .agent/auto-scripts/ with 60s timeout and vault digest")
+    parser.add_argument("--turn-summary", action="store_true", help="Emit ultra-compact git diff summary for unslop turn closure")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -904,6 +1157,25 @@ def main() -> int:
 
     if args.profile:
         print(json.dumps(configure_syntax_profile(root, args.profile), indent=2))
+        return 0
+
+    if args.record_touch:
+        res = record_session_touch(root, args.record_touch, note=args.note, action=args.action)
+        print(json.dumps(res, indent=2))
+        return 1 if "error" in res else 0
+
+    if args.session_ledger:
+        res = read_session_ledger(root)
+        print(json.dumps(res, indent=2))
+        return 1 if "error" in res else 0
+
+    if args.delegate_script:
+        res = delegate_local_script(root, args.delegate_script)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("exit_code") == 0 else 1
+
+    if args.turn_summary:
+        print(json.dumps(generate_turn_summary(root), indent=2))
         return 0
 
     if args.exec_digest:

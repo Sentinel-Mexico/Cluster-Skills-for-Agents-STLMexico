@@ -1,19 +1,19 @@
 # Token Economy Governor (`token-economy-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Bidirectional input and output token budget governor (`v1.0.0`) powered by incremental topological dependency indexing, recoverable command-output digesting, and dense output profiles.
+Bidirectional input and output token budget governor (`v1.1.0`) powered by incremental topological indexing, session CodeLedger anti-reread memory, sandboxed script delegation, recoverable command digests, and unslop turn closures.
 
 ---
 
 ## Overview
 
-`token-economy-governor` eliminates blind full-repository scanning and verbose command-output bloat. Using `economy_engine.py`, it constructs and incrementally patches `.agent/TOPOLOGY_MATRIX.md` and `.agent/topology-index.json` in $O(\Delta)$ per changed file, stores noisy stdout logs inside a recoverable local vault (`--exec-digest` / `--restore`), compacts instruction files (`--shrink-doc`), and shapes agent responses (`--profile`).
+`token-economy-governor` eliminates blind full-repository scanning, redundant file re-reads, and verbose conversational bloat. Using `economy_engine.py`, it patches `.agent/TOPOLOGY_MATRIX.md` and `.agent/topology-index.json` in $O(\Delta)$, tracks session reads/edits in `.agent/session-codeledger.json` (`--record-touch` / `--session-ledger`), delegates repetitive refactors to `.agent/auto-scripts/` (`--delegate-script`), archives noisy logs (`--exec-digest` / `--restore`), compacts instruction files (`--shrink-doc`), and enforces unslop verified turn summaries (`--turn-summary` / `--profile`).
 
 ---
 
@@ -21,9 +21,11 @@ Bidirectional input and output token budget governor (`v1.0.0`) powered by incre
 
 - **Incremental Topology Mind Map (`--ensure`, `--sync`):** Detects modified files via fast content/tree signatures and updates cross-file symbol dependency maps in $O(\Delta)$.
 - **Targeted Subgraph Querying (`--query`):** Extracts only direct callers/callees at controlled `--depth` around a target file before editing.
-- **Recoverable Command Digest Vault (`--exec-digest`, `--restore`):** Captures verbose test/build logs in full on disk while returning concise token-bounded summaries to the agent.
-- **Instruction Compaction (`--shrink-doc`):** Audits and streamlines markdown contracts to reduce recurring input context cost.
-- **Output Syntax Profiles (`--profile`):** Enforces concise telegraphic reporting formats for engineering workflows.
+- **Session CodeLedger (`--record-touch`, `--session-ledger`):** Persists SHA-256 `node_sig` and 1-line state notes in `.agent/session-codeledger.json` (`re_read_needed: false` when unchanged).
+- **Mechanical Script Delegation (`--delegate-script`):** Executes batch scripts strictly inside `.agent/auto-scripts/` (60s timeout) with vault log archiving.
+- **Unslop Turn Closure & Profiles (`--turn-summary`, `--profile`):** Emits compact `git diff --stat` JSON verdicts while preserving `db-migration-governor` SQL blocks and `sec-perf-governor` approval tables (`Clarity Override`).
+- **Recoverable Command Digest Vault (`--exec-digest`, `--restore`) & Compaction (`--shrink-doc`):** Captures verbose logs in full on disk while compacting markdown contracts.
+- **24-Hour Self-Update Gate:** Includes [`scripts/check_update.py`](scripts/check_update.py) with local caching and silent offline fallback.
 
 ---
 
@@ -31,11 +33,13 @@ Bidirectional input and output token budget governor (`v1.0.0`) powered by incre
 
 ```text
 token-economy-governor/
-├── SKILL.md                      # Canonical skill contract & bidirectional rules
+├── SKILL.md                      # Canonical skill contract & unslop bidirectional rules
 ├── README.md                     # Primary English documentation
 ├── README.es.md                  # Spanish mirror documentation
 ├── scripts/
-│   └── economy_engine.py         # Incremental DSM topology, vault & compaction engine
+│   ├── check_update.py           # 24h cached update check gate
+│   └── economy_engine.py         # Incremental DSM topology, CodeLedger, delegation & vault engine
+├── assets/                       # Local update cache & runtime assets directory
 └── references/
     └── REFERENCE.md              # Topology schema, vault protocol & output profiles
 ```
@@ -45,18 +49,21 @@ token-economy-governor/
 ## Usage & CLI Commands
 
 ```bash
+# 0. Check for skill updates
+python3 skills/token-economy-governor/scripts/check_update.py --soft
+
 # 1. Ensure or incrementally synchronize repository topology map
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --ensure
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --sync
 
-# 2. Query dependency subgraph for a specific module
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --query --target scripts/install-skill.sh --depth 2
+# 2. Record file touch & check session CodeLedger before re-reading files
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+  --record-touch src/app.py --action read --note "Auth middleware verified"
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
 
-# 3. Execute noisy command through the recoverable digest vault
-python3 skills/token-economy-governor/scripts/economy_engine.py --root . --exec-digest "bash ./scripts/validate-skills.sh"
-
-# 4. Inspect compacted doc recommendations or output profiles
-python3 skills/token-economy-governor/scripts/economy_engine.py --profile
+# 3. Delegate batch refactor script & emit unslop turn diff summary
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script batch_rename.py
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
 ```
 
 ---

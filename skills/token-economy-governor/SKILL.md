@@ -5,7 +5,7 @@ license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/token-economy-governor"
   category: context-and-token-governance
@@ -67,13 +67,37 @@ Whenever you create, edit, move, or delete files in the repository:
    ```
 2. Confirm `"broken_links": []` in the JSON verdict. If any internal import broke due to your changes, fix it and re-run `--sync`.
 
+### 1.5 Session CodeLedger (`--record-touch` & `--session-ledger`)
+Eliminate redundant file re-reads during multi-turn sessions by maintaining `.agent/session-codeledger.json`:
+- Whenever you inspect or edit a file, record a 1-line technical note:
+  ```bash
+  python3 skills/token-economy-governor/scripts/economy_engine.py --root . \
+    --record-touch <rel_path> --action <read|modified> --note "<1-line state summary>"
+  ```
+- Before opening a previously touched file with `Read`, inspect `--session-ledger`:
+  ```bash
+  python3 skills/token-economy-governor/scripts/economy_engine.py --root . --session-ledger
+  ```
+- If the file's SHA-256 `node_sig` on disk matches the ledger (`"re_read_needed": false`), **do not re-read the file**; rely on the recorded summary.
+
+### 1.6 Mechanical Task Script Delegation (`--delegate-script`)
+When performing repetitive transformations, mass regex refactors, or batch data normalization, write a short deterministic script under `.agent/auto-scripts/<task>.py` and run it via `--delegate-script` instead of spending turn-by-turn output tokens on manual edits:
+```bash
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --delegate-script <task>.py
+```
+Executes with a hard `60s` timeout inside `.agent/auto-scripts/`, archives full stdout/stderr in `.agent/recovery-vault/`, and returns only the exit code and compact digest.
+
 ---
 
-## PART 2: OUTPUT TOKEN GOVERNANCE (High-Density Syntax Protocol)
+## PART 2: OUTPUT TOKEN GOVERNANCE (High-Density Unslop Protocol)
 
 Unless the user explicitly requests `"standard profile"` or `"full prose"`, generate responses using the active **Syntax Density Profile** (`telegraphic` by default). Check or switch the active profile via:
 ```bash
 python3 skills/token-economy-governor/scripts/economy_engine.py --root . --profile <telegraphic|atomic|symbolic|streamlined|standard|status>
+```
+When closing a code-editing turn, execute **`--turn-summary`** to anchor your response strictly in verifiable `git diff --stat`, terminal output, and modified paths instead of conversational prose:
+```bash
+python3 skills/token-economy-governor/scripts/economy_engine.py --root . --turn-summary
 ```
 
 ### 2.1 The 6 High-Density Output Rules
@@ -93,4 +117,6 @@ Immediately revert to **full, unambiguous grammatical sentences** in the user's 
 - Issuing **security warnings** or requesting confirmation for **destructive/irreversible actions**.
 - Explaining **order-sensitive procedures** where omitting connectives could cause misinterpretation.
 - Presenting **interactive user decisions with selectable options** (such as branch selection gates).
+- Delivering **mandatory executable SQL migration blocks (`UP` + `DOWN`) required by `db-migration-governor`** (must always be delivered 100% complete and untruncated).
+- Presenting **human-in-the-loop security/performance remediation approval tables required by `sec-perf-governor`**.
 - Writing **persistent repository artifacts** outside chat (source code, docstrings, comments, commit messages, `README.md`, `changelog.md`, and pull request descriptions).
