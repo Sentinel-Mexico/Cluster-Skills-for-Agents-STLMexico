@@ -1,11 +1,11 @@
 ---
 name: spec-lock-governor
-description: Deterministic feature-freeze, public-contract invariant locker, and anti-regression guardrail for vibecoding workflows. Locks AST function signatures, exported classes, API routes, CLI flags, regex invariants, and agent control-plane files inside .agent/spec-locks.json so subsequent prompt iterations never break or delete previously approved features.
+description: Deterministic feature-freeze, public-contract invariant locker, Architectural Decision Records (ADRs), and cross-session context handoff compilation (.agent/CONTEXT_HANDOFF.md) for vibecoding workflows. Locks AST function signatures, exported classes, API routes, CLI flags, regex invariants, and agent control-plane files inside .agent/spec-locks.json so subsequent prompt iterations never break approved features.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/spec-lock-governor"
   category: gobernanza
@@ -65,6 +65,24 @@ python3 skills/spec-lock-governor/scripts/spec_lock_engine.py --root . --shield-
 
 ---
 
+## Stage 1.5: Architectural Decision Records (`--record-adr` & `--list-adrs`)
+
+Capture persistent architectural decisions (`ADR-001`, `ADR-002`, ...) inside `.agent/spec-locks.json` (`id`, `title`, `decision`, `rationale`, `constraints`, `linked_files`, and `status`: `ACCEPTED` | `SUPERSEDED`):
+
+```bash
+python3 skills/spec-lock-governor/scripts/spec_lock_engine.py --root . \
+  --record-adr --title "Zero External Dependencies" \
+  --decision "Use Python 3.10+ stdlib only" --rationale "Eliminates supply-chain risk" \
+  --files catalog.json scripts/validate-skills.sh
+
+python3 skills/spec-lock-governor/scripts/spec_lock_engine.py --root . --list-adrs
+python3 skills/spec-lock-governor/scripts/spec_lock_engine.py --root . \
+  --supersede-adr ADR-001 --reason "Human-approved architecture change"
+```
+Every `--pre-flight` check automatically surfaces all `ACCEPTED` ADRs globally or linked to target files.
+
+---
+
 ## Stage 2: Pre-Flight Impact Check Before New Vibecoding Edits (`--pre-flight`)
 
 Before modifying existing files to fulfill a new prompt, query their lock constraints:
@@ -113,15 +131,31 @@ If `--verify` fails with exit code `1`:
 
 ---
 
+## Stage 5: Cross-Session Context Handoff Compiler (`--compile-handoff`)
+
+When concluding a long vibecoding session, approaching token limits, or switching runtimes (`Claude Code <-> Antigravity <-> Cursor <-> Codex`), compile a compact `.agent/CONTEXT_HANDOFF.md` (`<250` tokens):
+
+```bash
+python3 skills/spec-lock-governor/scripts/spec_lock_engine.py --root . \
+  --compile-handoff --next-steps "Run release validation and tag next milestone"
+```
+Consolidates current Git branch/dirty files, `ACCEPTED` ADRs, active `feature_locks`, sibling `.agent/*.json` gate verdicts, and next steps for instant Turn 1 continuity without re-scanning the codebase.
+
+---
+
 ## Quick CLI Reference
 
 | Command | Action |
 | :--- | :--- |
-| `spec_lock_engine.py --root . --status` | Show active feature locks, protected symbols count, and gate status |
+| `spec_lock_engine.py --root . --status` | Show active feature locks, ADRs count, protected symbols, and gate status |
 | `spec_lock_engine.py --root . --shield-control-plane` | Auto-lock workspace control-plane files (`AGENTS.md`, `CLAUDE.md`, schemas) |
 | `spec_lock_engine.py --root . --lock --feature "<id>" --files ...` | Freeze public contracts (`interface`) or SHA-256 hash (`strict`) |
-| `spec_lock_engine.py --root . --pre-flight <files...>` | Inspect locked symbols & invariants before editing files |
+| `spec_lock_engine.py --root . --record-adr --title "..." --decision "..." --rationale "..."` | Record an `ACCEPTED` ADR in `.agent/spec-locks.json` |
+| `spec_lock_engine.py --root . --list-adrs` | Inspect all recorded `ACCEPTED` and `SUPERSEDED` ADRs |
+| `spec_lock_engine.py --root . --supersede-adr ADR-001 --reason "..."` | Mark a previous ADR as `SUPERSEDED` after user authorization |
+| `spec_lock_engine.py --root . --pre-flight <files...>` | Inspect locked symbols, invariants & linked ADRs before editing files |
 | `spec_lock_engine.py --root . --verify` | Verify working tree against all active locks in `.agent/spec-locks.json` |
+| `spec_lock_engine.py --root . --compile-handoff --next-steps "..."` | Compile `.agent/CONTEXT_HANDOFF.md` (<250 tokens) across sessions |
 | `spec_lock_engine.py --root . --refresh-lock "<id>" --reason "..."` | Re-snapshot a feature lock after human-approved contract evolution |
 | `spec_lock_engine.py --root . --unlock "<id>" --reason "..."` | Remove a feature lock after explicit human authorization |
 

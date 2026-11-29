@@ -1,31 +1,30 @@
 # Spec Lock Governor (`spec-lock-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Deterministic feature-freeze, AST/polyglot contract invariant locker, and control-plane shield (`v1.0.0`) preventing session amnesia and silent regressions during vibecoding workflows.
+Deterministic feature-freeze, AST/polyglot contract invariant locker, Architectural Decision Records (ADRs), and cross-session context handoff compiler (`v1.1.0`) preventing session amnesia and silent regressions during vibecoding workflows.
 
 ---
 
 ## Overview
 
-`spec-lock-governor` freezes user-approved modules inside `.agent/spec-locks.json`. Under `interface` locks, agents can refactor internals or add new capabilities while being deterministically blocked from deleting public functions/classes, shrinking signatures, dropping HTTP routes or CLI flags, or breaking custom regex invariants. Under `strict` locks and `--shield-control-plane`, SHA-256 hashes guard critical files and agent instructions against unauthorized tampering.
+`spec-lock-governor` freezes user-approved modules and architectural decisions inside `.agent/spec-locks.json`. Under `interface` locks, agents can refactor internals or add new capabilities while being blocked from breaking locked signatures, routes, CLI flags, or regex invariants. With `--record-adr` and `--compile-handoff`, teams also persist `ACCEPTED`/`SUPERSEDED` ADRs surfaced automatically in `--pre-flight` and generate an ultra-compact `.agent/CONTEXT_HANDOFF.md` (<250 tokens) across AI coding runtimes.
 
 ---
 
 ## Key Capabilities
 
-- **Interface Contract Freezing (`--lock --mode interface`):** Extracts public AST signatures (Python, TS/JS, Go, Rust, Shell), JSON keys, HTTP endpoints, and CLI `--flags` while verifying Liskov-safe backward compatibility.
-- **Immutable Strict Locks (`--lock --mode strict`):** Enforces byte-for-byte SHA-256 immutability on approved files.
-- **Regex Semantic Invariants (`--must-contain`, `--must-not-contain`):** Anchors critical patterns (e.g., `@require_auth`) on protected modules.
-- **Control-Plane Shield (`--shield-control-plane`):** Auto-locks `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `catalog.schema.json`, and `scripts/validate-skills.sh`.
-- **Pre-Flight Advisories & Post-Edit Gate (`--pre-flight`, `--verify`):** Cross-references `.agent/topology-index.json` 1-hop dependents before edits and blocks regressions before `vibe-verify-governor` or `semver-governor`.
-- **Human-Gated Evolution (`--refresh-lock`, `--unlock`):** Requires explicit human approval with documented `--reason` before altering or releasing locked contracts.
-- **24-Hour Self-Update Gate:** Includes [`scripts/check_update.py`](scripts/check_update.py) with local caching and silent offline fallback.
+- **Interface & Strict Contract Freezing (`--lock --mode interface|strict`):** Extracts public AST signatures (Python, TS/JS, Go, Rust, Shell), JSON keys, HTTP endpoints, and CLI `--flags` or SHA-256 hashes.
+- **Architectural Decision Records (`--record-adr`, `--list-adrs`, `--supersede-adr`):** Persists `ADR-NNN` entries in `.agent/spec-locks.json` and surfaces matching `ACCEPTED` ADRs automatically during `--pre-flight`.
+- **Cross-Session Context Handoff (`--compile-handoff`):** Compiles `.agent/CONTEXT_HANDOFF.md` (<250 tokens) from Git state, ADRs, locks, and sibling `.agent/*.json` gates.
+- **Regex Semantic Invariants (`--must-contain`, `--must-not-contain`) & Control-Plane Shield (`--shield-control-plane`):** Guards critical patterns and `AGENTS.md`/`CLAUDE.md`/`catalog.schema.json`.
+- **Pre-Flight Advisories & Post-Edit Gate (`--pre-flight`, `--verify`):** Cross-references `.agent/topology-index.json` 1-hop dependents and blocks regressions before release.
+- **Human-Gated Evolution (`--refresh-lock`, `--unlock`) & 24h Update Check (`scripts/check_update.py`).**
 
 ---
 

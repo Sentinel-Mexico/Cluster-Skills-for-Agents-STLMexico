@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Spec Lock Governor — Deterministic Feature-Freeze, AST Contract Invariant Locker & Control-Plane Shield
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+Spec Lock Governor — Deterministic Feature-Freeze, AST Contract Invariant Locker, ADRs & Context Handoff
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
 
-Prevents context amnesia and silent regressions during multi-turn vibecoding sessions.
+Prevents context amnesia, architectural drift, and silent regressions across multi-turn vibecoding sessions.
 Zero external dependencies (Python 3.10+ standard library only).
 """
 
@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -78,7 +79,7 @@ def compute_sha256(fpath: Path) -> str:
 def load_spec_ledger(root: Path) -> Dict[str, Any]:
     ledger_path = root / ".agent" / "spec-locks.json"
     default_ledger: Dict[str, Any] = {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "repository": root.name,
         "spec_lock_gate": "PASSED",
         "last_verified_at": None,
@@ -87,6 +88,7 @@ def load_spec_ledger(root: Path) -> Dict[str, Any]:
             "files": {}
         },
         "feature_locks": {},
+        "adrs": {},
         "history": []
     }
     if not ledger_path.exists():
@@ -696,11 +698,229 @@ def run_pre_flight_check(root: Path, target_files: List[str]) -> Dict[str, Any]:
                         "warning": f"Locked file `{dep_file}` (feature `{feat_id}`) imports `{rel}`. Do not break exported symbols consumed by `{dep_file}`."
                     })
 
+    # Surface ACCEPTED ADRs (global or linked to target files)
+    target_set = set(normalized_targets)
+    for adr_id, adr_data in sorted(ledger.get("adrs", {}).items()):
+        if adr_data.get("status") != "ACCEPTED":
+            continue
+        linked = adr_data.get("linked_files", [])
+        matched_files = sorted(target_set & set(linked)) if linked else []
+        if not linked or matched_files or not normalized_targets:
+            advisories.append({
+                "lock_type": "ADR",
+                "adr_id": adr_id,
+                "title": adr_data.get("title"),
+                "decision": adr_data.get("decision"),
+                "rationale": adr_data.get("rationale"),
+                "constraints": adr_data.get("constraints", []),
+                "scope": "global" if not linked else "linked_files",
+                "matched_files": matched_files
+            })
+
     return {
         "status": "pre_flight_complete",
         "target_files": normalized_targets,
         "constraints_found": len(advisories),
         "advisories": advisories
+    }
+
+
+def record_adr(
+    root: Path,
+    title: str,
+    decision: str,
+    rationale: str,
+    constraints: Optional[List[str]] = None,
+    linked_files: Optional[List[str]] = None
+) -> Dict[str, Any]:
+    """Records a persistent ACCEPTED Architectural Decision Record (ADR-NNN) in `.agent/spec-locks.json`."""
+    ledger = load_spec_ledger(root)
+    adrs = ledger.setdefault("adrs", {})
+
+    max_num = 0
+    for k in adrs.keys():
+        m = re.match(r"^ADR-(\d+)$", str(k))
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+    adr_id = f"ADR-{max_num + 1:03d}"
+
+    norm_files: List[str] = []
+    root_resolved = root.resolve()
+    for raw_f in (linked_files or []):
+        p = (root / raw_f).resolve()
+        try:
+            norm_files.append(p.relative_to(root_resolved).as_posix())
+        except ValueError:
+            norm_files.append(raw_f)
+
+    now_iso = utc_now_iso()
+    adr_record = {
+        "id": adr_id,
+        "title": title.strip(),
+        "decision": decision.strip(),
+        "rationale": rationale.strip(),
+        "constraints": [c.strip() for c in (constraints or []) if c.strip()],
+        "linked_files": sorted(set(norm_files)),
+        "status": "ACCEPTED",
+        "created_at": now_iso,
+        "updated_at": now_iso
+    }
+    adrs[adr_id] = adr_record
+    ledger.setdefault("history", []).append({
+        "timestamp": now_iso,
+        "event": "ADR_RECORDED",
+        "adr_id": adr_id,
+        "title": adr_record["title"]
+    })
+    save_spec_ledger(root, ledger)
+    return {"status": "adr_recorded", "adr": adr_record}
+
+
+def supersede_adr(root: Path, adr_id: str, reason: str) -> Dict[str, Any]:
+    """Marks an existing ADR as SUPERSEDED after human-approved architecture change."""
+    ledger = load_spec_ledger(root)
+    adrs = ledger.get("adrs", {})
+    clean_id = adr_id.strip().upper()
+    if clean_id not in adrs:
+        return {"status": "error", "detail": f"ADR '{clean_id}' not found in .agent/spec-locks.json"}
+
+    now_iso = utc_now_iso()
+    adrs[clean_id]["status"] = "SUPERSEDED"
+    adrs[clean_id]["superseded_reason"] = reason.strip()
+    adrs[clean_id]["updated_at"] = now_iso
+    ledger.setdefault("history", []).append({
+        "timestamp": now_iso,
+        "event": "ADR_SUPERSEDED",
+        "adr_id": clean_id,
+        "reason": reason.strip()
+    })
+    save_spec_ledger(root, ledger)
+    return {"status": "adr_superseded", "adr_id": clean_id, "reason": reason.strip()}
+
+
+def list_adrs(root: Path) -> Dict[str, Any]:
+    """Lists all Architectural Decision Records stored in `.agent/spec-locks.json`."""
+    ledger = load_spec_ledger(root)
+    adrs = ledger.get("adrs", {})
+    accepted = sum(1 for a in adrs.values() if a.get("status") == "ACCEPTED")
+    superseded = sum(1 for a in adrs.values() if a.get("status") == "SUPERSEDED")
+    return {
+        "total_adrs": len(adrs),
+        "accepted_count": accepted,
+        "superseded_count": superseded,
+        "adrs": adrs
+    }
+
+
+def _read_json_safe(fpath: Path) -> Optional[Dict[str, Any]]:
+    if not fpath.exists():
+        return None
+    try:
+        data = json.loads(fpath.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def compile_context_handoff(root: Path, next_steps: str = "") -> Dict[str, Any]:
+    """
+    Compiles an ultra-dense `.agent/CONTEXT_HANDOFF.md` (<250 tokens) summarizing Git state,
+    ACCEPTED ADRs, locked feature contracts, sibling ledger gates, and next steps.
+    """
+    branch = "detached/non-git"
+    dirty_files: List[str] = []
+    try:
+        br_proc = subprocess.run(
+            ["git", "branch", "--show-current"],
+            cwd=str(root), shell=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10
+        )
+        if br_proc.returncode == 0 and br_proc.stdout.strip():
+            branch = br_proc.stdout.strip()
+
+        st_proc = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(root), shell=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=10
+        )
+        if st_proc.returncode == 0:
+            for line in st_proc.stdout.splitlines():
+                if len(line) >= 4:
+                    dirty_files.append(line[3:].strip().split(" -> ")[-1].strip('"'))
+    except Exception:
+        pass
+
+    ledger = load_spec_ledger(root)
+    accepted_adrs = [
+        (aid, adata) for aid, adata in sorted(ledger.get("adrs", {}).items())
+        if adata.get("status") == "ACCEPTED"
+    ]
+    feature_locks = sorted(ledger.get("feature_locks", {}).keys())
+
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+
+    gates: Dict[str, str] = {"spec_lock": ledger.get("spec_lock_gate", "UNKNOWN")}
+    topo = _read_json_safe(agent_dir / "topology-index.json")
+    if topo:
+        gates["topo"] = f"{topo.get('total_files', 0)}f/{topo.get('tree_sig', '-')[:8]}"
+    backend = _read_json_safe(agent_dir / "backend-ledger.json")
+    if backend:
+        gates["backend"] = str(backend.get("backend_gate", "UNKNOWN"))
+    iface = _read_json_safe(agent_dir / "interface-ledger.json")
+    if iface:
+        score = iface.get("risk_assessment", {}).get("score", "-")
+        gates["interface"] = f"{iface.get('interface_gate', 'UNKNOWN')}(r:{score})"
+    db_l = _read_json_safe(agent_dir / "db-schema-ledger.json")
+    if db_l:
+        gates["db"] = str(db_l.get("db_gate", "UNKNOWN"))
+    verify_l = _read_json_safe(agent_dir / "verify-ledger.json")
+    if verify_l:
+        gates["verify"] = str(verify_l.get("verdict") or verify_l.get("last_verdict") or "RECORDED")
+    sec_l = _read_json_safe(agent_dir / "sec-perf-ledger.json")
+    if sec_l:
+        gates["sec_perf"] = str(sec_l.get("sec_perf_gate") or sec_l.get("gate_status") or "RECORDED")
+    sem_l = _read_json_safe(agent_dir / "semver-ledger.json")
+    if sem_l:
+        gates["semver"] = str(sem_l.get("current_version", "-"))
+
+    now_iso = utc_now_iso()
+    dirty_preview = ", ".join(dirty_files[:8]) + (f" (+{len(dirty_files) - 8})" if len(dirty_files) > 8 else "")
+    locks_line = ", ".join(feature_locks[:6]) + (f" (+{len(feature_locks) - 6})" if len(feature_locks) > 6 else "")
+    gates_line = " | ".join(f"{k}:{v}" for k, v in gates.items())
+
+    adr_lines = [
+        f"- `{aid}` {adata.get('title', '')[:48]} -> {adata.get('decision', '')[:72]}"
+        for aid, adata in accepted_adrs[:5]
+    ]
+    if len(accepted_adrs) > 5:
+        adr_lines.append(f"- (+{len(accepted_adrs) - 5} more in .agent/spec-locks.json)")
+
+    md_parts = [
+        f"# CONTEXT_HANDOFF :: `{root.name}`",
+        f"ts:`{now_iso}` | branch:`{branch}` | dirty:`{len(dirty_files)}` [{dirty_preview or 'clean'}]",
+        f"locks({len(feature_locks)}): `{locks_line or 'none'}`",
+        f"gates: {gates_line}",
+        "adrs:"
+    ]
+    md_parts.extend(adr_lines or ["- none"])
+    md_parts.append(f"next: {(next_steps.strip() or 'Review .agent/spec-locks.json and run --verify')[:180]}")
+
+    handoff_text = "\n".join(md_parts) + "\n"
+    # Enforce hard <250 token budget (~<950 chars)
+    if len(handoff_text) // 4 >= 250:
+        handoff_text = handoff_text[:950].rsplit("\n", 1)[0] + "\n"
+
+    handoff_path = agent_dir / "CONTEXT_HANDOFF.md"
+    handoff_path.write_text(handoff_text, encoding="utf-8")
+
+    return {
+        "status": "handoff_compiled",
+        "handoff_path": ".agent/CONTEXT_HANDOFF.md",
+        "estimated_tokens": max(1, len(handoff_text) // 4),
+        "branch": branch,
+        "dirty_files_count": len(dirty_files),
+        "accepted_adrs_count": len(accepted_adrs),
+        "active_locks_count": len(feature_locks),
+        "gates": gates
     }
 
 
@@ -744,23 +964,32 @@ def refresh_feature_lock(root: Path, feature_id: str, reason: str) -> Dict[str, 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Spec Lock Governor — Feature-Freeze, AST Contract Invariant Locker & Control-Plane Shield"
+        description="Spec Lock Governor — Feature-Freeze, AST Contract Invariant Locker, ADRs & Context Handoff"
     )
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
-    parser.add_argument("--status", action="store_true", help="Display current spec lock status and active feature locks")
+    parser.add_argument("--status", action="store_true", help="Display current spec lock status, ADRs, and active feature locks")
     parser.add_argument("--shield-control-plane", action="store_true", help="Auto-lock agent control-plane and schema files")
     parser.add_argument("--lock", action="store_true", help="Lock a feature's files and contracts in .agent/spec-locks.json")
     parser.add_argument("--feature", type=str, help="Feature identifier for --lock (e.g. 'auth-flow')")
     parser.add_argument("--mode", choices=["interface", "strict"], default="interface", help="Lock mode: 'interface' (AST/routes) or 'strict' (SHA-256)")
-    parser.add_argument("--files", nargs="*", help="Relative file paths for --lock or --pre-flight")
+    parser.add_argument("--files", nargs="*", help="Relative file paths for --lock, --pre-flight, or --record-adr")
     parser.add_argument("--must-contain", nargs="*", help="Regex patterns that locked files must always contain")
     parser.add_argument("--must-not-contain", nargs="*", help="Regex patterns that locked files must never contain")
     parser.add_argument("--notes", type=str, help="Optional architectural notes for the feature lock")
-    parser.add_argument("--pre-flight", nargs="*", metavar="FILE", help="Check active lock constraints before editing files")
+    parser.add_argument("--pre-flight", nargs="*", metavar="FILE", help="Check active lock constraints and ADRs before editing files")
     parser.add_argument("--verify", action="store_true", help="Verify working tree against all active locks in .agent/spec-locks.json")
     parser.add_argument("--refresh-lock", type=str, metavar="FEATURE_ID", help="Re-baseline an existing lock after human-approved evolution")
     parser.add_argument("--unlock", type=str, metavar="FEATURE_ID", help="Remove a feature lock after explicit human approval")
-    parser.add_argument("--reason", type=str, default="Human-approved contract evolution", help="Mandatory reason for --unlock or --refresh-lock")
+    parser.add_argument("--reason", type=str, default="Human-approved contract evolution", help="Mandatory reason for --unlock, --refresh-lock, or --supersede-adr")
+    parser.add_argument("--record-adr", action="store_true", help="Record an ACCEPTED Architectural Decision Record (ADR) in .agent/spec-locks.json")
+    parser.add_argument("--title", type=str, help="ADR title for --record-adr")
+    parser.add_argument("--decision", type=str, help="ADR decision summary for --record-adr")
+    parser.add_argument("--rationale", type=str, help="ADR rationale for --record-adr")
+    parser.add_argument("--constraints", nargs="*", help="Optional ADR invariant constraints for --record-adr")
+    parser.add_argument("--supersede-adr", type=str, metavar="ADR_ID", help="Mark an existing ADR (e.g. ADR-001) as SUPERSEDED")
+    parser.add_argument("--list-adrs", action="store_true", help="List all ADRs stored in .agent/spec-locks.json")
+    parser.add_argument("--compile-handoff", action="store_true", help="Compile <250-token .agent/CONTEXT_HANDOFF.md for cross-session continuity")
+    parser.add_argument("--next-steps", type=str, default="", help="Next steps hint for --compile-handoff")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -778,14 +1007,46 @@ def main() -> int:
             }
             for fid, fdata in ledger.get("feature_locks", {}).items()
         }
+        adrs = ledger.get("adrs", {})
+        accepted_adrs = sum(1 for a in adrs.values() if a.get("status") == "ACCEPTED")
         print(json.dumps({
             "repository": ledger.get("repository"),
             "spec_lock_gate": ledger.get("spec_lock_gate"),
             "last_verified_at": ledger.get("last_verified_at"),
             "control_plane_shield": ledger.get("control_plane_shield"),
             "active_feature_locks_count": len(summary_locks),
-            "feature_locks": summary_locks
+            "feature_locks": summary_locks,
+            "total_adrs_count": len(adrs),
+            "accepted_adrs_count": accepted_adrs
         }, indent=2))
+        return 0
+
+    if args.record_adr:
+        if not args.title or not args.decision or not args.rationale:
+            print(json.dumps({"error": "--record-adr requires --title, --decision, and --rationale"}), file=sys.stderr)
+            return 1
+        res = record_adr(
+            root=root,
+            title=args.title,
+            decision=args.decision,
+            rationale=args.rationale,
+            constraints=args.constraints,
+            linked_files=args.files
+        )
+        print(json.dumps(res, indent=2))
+        return 0
+
+    if args.supersede_adr:
+        res = supersede_adr(root, args.supersede_adr, args.reason)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("status") == "adr_superseded" else 1
+
+    if args.list_adrs:
+        print(json.dumps(list_adrs(root), indent=2))
+        return 0
+
+    if args.compile_handoff:
+        print(json.dumps(compile_context_handoff(root, args.next_steps), indent=2))
         return 0
 
     if args.shield_control_plane:

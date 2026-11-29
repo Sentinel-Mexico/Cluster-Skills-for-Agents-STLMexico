@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.7.0",
+    "version": "2.8.0",
     "language": "es"
   },
   "categories": [
@@ -220,11 +220,11 @@
     {
       "id": "spec-lock-governor",
       "name": "Spec Lock Governor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/spec-lock-governor",
-      "description": "Gobernador determinista de congelamiento de contratos, invariantes AST y escudo del plano de control (.agent/spec-locks.json) para evitar regresiones y amnesia de sesión durante vibecoding: bloqueos interface/strict, firmas de funciones/rutas HTTP/flags CLI, aserciones regex y verificación --pre-flight / --verify.",
+      "description": "Gobernador determinista de congelamiento de contratos, invariantes AST, escudo del plano de control, gestión de ADRs (--record-adr) y compilador de handoff entre sesiones (.agent/CONTEXT_HANDOFF.md) vía .agent/spec-locks.json con verificación --pre-flight / --verify.",
       "authors": ["Sentinel Mexico"],
       "tags": ["spec-lock", "contracts", "anti-regression", "ast", "control-plane", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]

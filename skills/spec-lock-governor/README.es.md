@@ -1,31 +1,30 @@
 # Gobernador de Contratos y Bloqueo de Specs (`spec-lock-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador determinista de congelamiento de funcionalidades, invariantes de contrato AST/políglota y escudo del plano de control (`v1.0.0`) para evitar amnesia de sesión y regresiones durante vibecoding.
+Gobernador determinista de congelamiento de funcionalidades, invariantes de contrato AST/políglota, Registro de Decisiones Arquitectónicas (ADRs) y compilador de continuidad entre sesiones (`v1.1.0`) contra amnesia de sesión y regresiones durante vibecoding.
 
 ---
 
 ## Resumen
 
-`spec-lock-governor` congela módulos aprobados por el usuario dentro de `.agent/spec-locks.json`. Bajo bloqueos `interface`, permite optimizar la implementación interna o añadir nuevas funciones, pero bloquea determinísticamente la eliminación de símbolos públicos, ruptura de firmas, borrado de rutas HTTP o flags CLI e incumplimiento de aserciones regex. Con bloqueos `strict` y `--shield-control-plane`, protege archivos críticos mediante hash SHA-256.
+`spec-lock-governor` congela módulos aprobados y decisiones arquitectónicas dentro de `.agent/spec-locks.json`. Con bloqueos `interface`, permite refactors internos sin romper firmas, rutas HTTP, flags CLI o aserciones regex. Mediante `--record-adr` y `--compile-handoff`, persiste ADRs (`ACCEPTED` | `SUPERSEDED`) expuestos automáticamente en `--pre-flight` y genera `.agent/CONTEXT_HANDOFF.md` (<250 tokens) para continuidad instantánea entre runtimes de IA.
 
 ---
 
 ## Capacidades Clave
 
-- **Congelamiento de Contratos (`--lock --mode interface`):** Extrae firmas AST públicas (Python, TS/JS, Go, Rust, Shell), claves JSON, endpoints HTTP y flags CLI verificando compatibilidad hacia atrás.
-- **Bloqueo Estricto Inmutable (`--lock --mode strict`):** Garantiza inmutabilidad byte a byte mediante SHA-256.
-- **Invariantes Semánticos Regex (`--must-contain`, `--must-not-contain`):** Ancla patrones obligatorios o prohibidos sobre archivos protegidos.
-- **Escudo del Plano de Control (`--shield-control-plane`):** Protege automáticamente `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `catalog.schema.json` y `scripts/validate-skills.sh`.
-- **Pre-Flight y Verificación Post-Edición (`--pre-flight`, `--verify`):** Consulta restricciones y dependientes a 1 salto en `.agent/topology-index.json` antes de editar y bloquea regresiones antes de `vibe-verify-governor` y `semver-governor`.
-- **Evolución con Aprobación Humana (`--refresh-lock`, `--unlock`):** Requiere autorización explícita y motivo documentado `--reason` para modificar o liberar un bloqueo.
-- **Compuerta de Auto-Actualización (24 h):** Incluye [`scripts/check_update.py`](scripts/check_update.py) con caché local y fallback offline silencioso.
+- **Congelamiento de Contratos (`--lock --mode interface|strict`):** Extrae firmas AST públicas (Python, TS/JS, Go, Rust, Shell), claves JSON, endpoints HTTP y flags CLI o hashes SHA-256.
+- **Registros de Decisiones Arquitectónicas (`--record-adr`, `--list-adrs`, `--supersede-adr`):** Persiste `ADR-NNN` en `.agent/spec-locks.json` e inyecta automáticamente ADRs `ACCEPTED` durante `--pre-flight`.
+- **Compilador de Handoff entre Sesiones (`--compile-handoff`):** Resume estado Git, ADRs, locks y compuertas `.agent/*.json` en `.agent/CONTEXT_HANDOFF.md` (<250 tokens).
+- **Invariantes Regex (`--must-contain`, `--must-not-contain`) y Escudo del Plano de Control (`--shield-control-plane`):** Protege patrones críticos y archivos como `AGENTS.md`, `CLAUDE.md` y `catalog.schema.json`.
+- **Pre-Flight y Verificación (`--pre-flight`, `--verify`):** Consulta dependientes a 1 salto en `.agent/topology-index.json` y bloquea regresiones antes de liberar cambios.
+- **Evolución con Aprobación Humana (`--refresh-lock`, `--unlock`) y Compuerta de 24 h (`scripts/check_update.py`).**
 
 ---
 

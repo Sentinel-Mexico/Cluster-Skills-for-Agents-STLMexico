@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.8.0] - 2026-11-29
+
+### Agregado
+- **`spec-lock-governor` (`1.0.0` → `1.1.0`)**: Nuevas capacidades deterministas para gobernanza arquitectónica y continuidad entre sesiones:
+  - **Registros de Decisiones Arquitectónicas (ADRs)**: Comandos `--record-adr`, `--list-adrs` y `--supersede-adr` almacenados en `.agent/spec-locks.json`, con exposición automática de ADRs `ACCEPTED` en `run_pre_flight_check()` (`--pre-flight`).
+  - **Compilador de Handoff entre Sesiones (`--compile-handoff`)**: Genera `.agent/CONTEXT_HANDOFF.md` (`<250` tokens) consolidando rama Git, archivos modificados, ADRs vigentes, `feature_locks`, compuertas `.agent/*.json` y siguientes pasos.
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `spec-lock-governor`**: Actualizada `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/spec-lock-governor/README.md`, `skills/spec-lock-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.7.0` → `2.8.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.7.0] - 2026-11-29
 
 ### Agregado
