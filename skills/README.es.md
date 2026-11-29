@@ -6,10 +6,11 @@ Este directorio aloja las **Agent Skills** oficiales desarrolladas por el equipo
 
 ---
 
-## Skills registradas (14 Skills Activas)
+## Skills registradas (15 Skills Activas)
 
 | Skill | Categoría | Versión | Estado | Documentación | Descripción |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`api-mcp-cli-architect`](api-mcp-cli-architect/README.es.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](api-mcp-cli-architect/SKILL.md) | Arquitecto hexagonal de transportes, generador seguro (`--scaffold-suite`/`--scaffold`) y auditor de 21 reglas (Risk Score 0–100) para APIs REST, servidores MCP y CLIs POSIX conectado a `.agent/backend-ledger.json`. |
 | [`artisan-web-design`](artisan-web-design/README.es.md) | `diseno` | `1.0.0` | `active` | [`SKILL.md`](artisan-web-design/SKILL.md) | Super-skill unificada de diseño web anti-AI-slop, dirección de arte, 18 arquetipos curados, APIs web modernas OKLCH, cortafuegos de 19 señales y motor `--lint`. |
 | [`backend-core-governor`](backend-core-governor/README.es.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](backend-core-governor/SKILL.md) | Gobernador determinista del núcleo backend, datos/ORM, paridad `.env.example`, frontera cliente/servidor, purga anti-mocks y handshake `.agent/backend-ledger.json`. |
 | [`git-push-governor`](git-push-governor/README.es.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](git-push-governor/SKILL.md) | Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (`changelog.md`/`changelog-dev.md`) conectado con `.agent/semver-ledger.json`. |

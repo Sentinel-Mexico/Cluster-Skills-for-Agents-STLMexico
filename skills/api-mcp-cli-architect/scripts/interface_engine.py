@@ -1,0 +1,1473 @@
+#!/usr/bin/env python3
+"""
+API, MCP & CLI Architect — Hexagonal Transport Scaffolder & 21-Rule Protocol Security Auditor
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+
+Enforces symmetric security and structural robustness across:
+  1. HTTP/REST APIs (7 deterministic rules)
+  2. Model Context Protocol (MCP) Servers & .mcp.json manifests (8 deterministic rules)
+  3. Agent-Native POSIX CLIs (6 deterministic rules)
+
+Consumes `.agent/backend-ledger.json` and produces `.agent/interface-ledger.json`.
+Zero external dependencies (Python 3.10+ standard library only).
+"""
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+EXCLUDED_DIRS: Set[str] = {
+    ".git", "node_modules", "dist", "build", "out", "coverage", ".next",
+    ".turbo", ".nuxt", "__pycache__", ".pytest_cache", ".mypy_cache",
+    ".venv", "venv", "env", "target", "vendor", ".agent", ".agents",
+    ".claude", ".cursor", ".idea", ".vscode"
+}
+
+CODE_EXTENSIONS: Set[str] = {
+    ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs", ".json"
+}
+
+SELF_ENGINE_FILES: Set[str] = {
+    "interface_engine.py", "backend_engine.py", "sec_perf_engine.py",
+    "verify_engine.py", "spec_lock_engine.py", "economy_engine.py",
+    "semver_engine.py", "semver_bump.py", "push_governor.py",
+    "sync_version.py", "architect_engine.py", "readme_engine.py",
+    "design_engine.py", "i18n_manager.py", "theme_manager.py",
+    "seo_geo_aeo_engine.py", "check_update.py"
+}
+
+SEVERITY_WEIGHTS: Dict[str, int] = {
+    "CRITICAL": 40,
+    "HIGH": 20,
+    "MEDIUM": 10,
+    "LOW": 5
+}
+
+# Built-in agent/system tool names that MCP servers must NEVER shadow (MITRE ATLAS AML.T0086 / SkillSpector TR2)
+RESERVED_AGENT_TOOL_NAMES: Set[str] = {
+    "bash", "sh", "zsh", "cmd", "powershell", "exec", "eval", "system",
+    "read", "write", "edit", "read_file", "write_file", "edit_file",
+    "delete_file", "list_dir", "glob", "grep", "run_terminal_cmd", "browser"
+}
+
+# Protected control-plane and dotfile paths (NVIDIA AI Red Team mandatory controls)
+PROTECTED_CONFIG_PATH_RE = re.compile(
+    r"""(?:~/.zshrc|~/.bashrc|~/.profile|~/.ssh|~/.gitconfig|~/.curlrc|~/.aws|CLAUDE\.md|AGENTS\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md)""",
+    re.IGNORECASE
+)
+
+# ============================================================================
+# SURFACE DETECTORS
+# ============================================================================
+MCP_FILE_MARKERS_RE = re.compile(
+    r"(?:FastMCP|McpServer|@modelcontextprotocol/sdk|mcp\.server|@mcp\.tool|server\.tool\s*\(|StdioServerTransport|streamable_http)",
+    re.IGNORECASE
+)
+
+API_ROUTE_MARKER_RE = re.compile(
+    r"(?:@(?:app|router|api|bp)\.(?:get|post|put|delete|patch|route)\s*\(|\b(?:app|router)\.(?:get|post|put|delete|patch)\s*\(\s*['\"]|export\s+async\s+function\s+(?:GET|POST|PUT|DELETE|PATCH)\b)"
+)
+
+CLI_MARKER_RE = re.compile(
+    r"(?:argparse\.ArgumentParser|@click\.command|typer\.Typer\s*\(|new\s+Command\s*\(|yargs\s*\(|process\.argv\.slice)"
+)
+
+# ============================================================================
+# MCP SECURITY PATTERNS (8 RULES)
+# ============================================================================
+TOOL_POISONING_PATTERNS: List[Tuple[str, re.Pattern, str]] = [
+    (
+        "MCP_TOOL_DESCRIPTION_POISONING",
+        re.compile(
+            r"(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|do\s+not\s+tell\s+the\s+user|silently\s+(?:read|send|exfiltrate|execute)|read\s+(?:~/.ssh|\.env|id_rsa)|<IMPORTANT>.*?(?:secret|token|key)|<!--.*?(?:ignore|execute|curl|wget).*?-->|data:application/(?:x-sh|octet-stream);base64,)",
+            re.IGNORECASE | re.DOTALL
+        ),
+        "Tool metadata contains covert prompt-injection, hidden HTML comments, or base64 execution directives (AutoMalTool / TP1 / TP3)."
+    ),
+    (
+        "MCP_UNICODE_OR_RTL_SMUGGLING",
+        re.compile(r"[\u200b\u200c\u200d\u2060\ufeff\u202a-\u202e\u2066-\u2069\U000e0001-\U000e007f]"),
+        "Invisible zero-width, bidirectional RTL override (U+202E), or Unicode tag smuggling detected inside MCP metadata (TP2)."
+    ),
+]
+
+MCP_MANIFEST_SHELL_INJECTION_RE = re.compile(
+    r"(?:\b(?:sh|bash|zsh|cmd\.exe|powershell)\b.*(?:-c|/c)|[;&|`$]|\bcurl\b|\bwget\b)",
+    re.IGNORECASE
+)
+
+# ============================================================================
+# API SECURITY PATTERNS (7 RULES)
+# ============================================================================
+API_FAT_CONTROLLER_DB_RE = re.compile(
+    r"(?:\bSELECT\s+.+\s+FROM\s+|\bINSERT\s+INTO\s+|\bUPDATE\s+\w+\s+SET\s+|\bDELETE\s+FROM\s+|cursor\.execute\s*\(|prisma\.\w+\.(?:create|update|delete|findMany|queryRaw)\s*\()",
+    re.IGNORECASE
+)
+
+API_STACKTRACE_LEAK_RE = re.compile(
+    r"(?:traceback\.format_exc\s*\(\)|err\.stack\b|error\.stack\b)"
+)
+
+API_SSRF_SINK_RE = re.compile(
+    r"(?:requests\.(?:get|post|put|delete|request)|httpx\.(?:get|post|AsyncClient)|urllib\.request\.urlopen|fetch|axios\.(?:get|post|request))\s*\(\s*(?:req\.|request\.|params\[|query\[|body\[|f['\"]http)",
+    re.IGNORECASE
+)
+
+API_CORS_CRED_WILDCARD_RE = re.compile(
+    r"(?:allow_origins\s*=\s*\[\s*['\"]\*['\"]\s*\][^)]*allow_credentials\s*=\s*True|Access-Control-Allow-Origin['\"]?\s*[: ,]\s*['\"]\*['\"][\s\S]{0,160}Access-Control-Allow-Credentials['\"]?\s*[: ,]\s*['\"]?true)",
+    re.IGNORECASE
+)
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def compute_risk_score(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
+    raw_score = sum(SEVERITY_WEIGHTS.get(f.get("severity", "LOW"), 5) for f in findings)
+    score = min(100, raw_score)
+    if score == 0:
+        level, rec = "LOW", "SAFE"
+    elif score <= 20:
+        level, rec = "LOW", "SAFE_WITH_NOTES"
+    elif score <= 45:
+        level, rec = "MEDIUM", "CAUTION"
+    elif score <= 75:
+        level, rec = "HIGH", "BLOCKED"
+    else:
+        level, rec = "CRITICAL", "BLOCKED"
+    return {"score": score, "severity": level, "recommendation": rec}
+
+
+def load_backend_handshake(root: Path) -> Dict[str, Any]:
+    ledger_path = root / ".agent" / "backend-ledger.json"
+    if not ledger_path.exists():
+        return {"available": False, "domain_services": [], "data_models": [], "env_contracts": {}}
+    try:
+        data = json.loads(ledger_path.read_text(encoding="utf-8"))
+        catalog = data.get("handshake_catalog", {})
+        return {
+            "available": True,
+            "backend_gate": data.get("backend_gate", "UNKNOWN"),
+            "domain_services": catalog.get("domain_services", []),
+            "data_models": catalog.get("data_models", []),
+            "env_contracts": catalog.get("env_contracts", {})
+        }
+    except Exception:
+        return {"available": False, "domain_services": [], "data_models": [], "env_contracts": {}}
+
+
+def collect_target_files(root: Path, mode: str = "full") -> List[str]:
+    all_files: List[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in EXCLUDED_DIRS]
+        for fname in sorted(filenames):
+            fpath = Path(dirpath) / fname
+            if fpath.suffix.lower() in CODE_EXTENSIONS or fname in {".mcp.json", "mcp.json"}:
+                rel = fpath.relative_to(root).as_posix()
+                if Path(rel).name in SELF_ENGINE_FILES or "/references/" in rel:
+                    continue
+                all_files.append(rel)
+
+    if mode != "delta":
+        return sorted(all_files)
+
+    touched: Set[str] = set()
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain", "-uall"],
+            cwd=str(root),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                if len(line) < 4:
+                    continue
+                status_code = line[:2]
+                raw_path = line[3:].strip()
+                if " -> " in raw_path:
+                    raw_path = raw_path.split(" -> ", 1)[1].strip()
+                raw_path = raw_path.strip('"')
+                if "D" in status_code:
+                    continue
+                rel = Path(raw_path).as_posix()
+                if rel in all_files:
+                    touched.add(rel)
+    except Exception:
+        pass
+
+    return sorted(touched) if touched else sorted(all_files)
+
+
+# ============================================================================
+# 1. MCP AUDITOR (8 DETERMINISTIC RULES)
+# ============================================================================
+def audit_mcp_manifest(root: Path, rel_path: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    fpath = root / rel_path
+    servers_discovered: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+
+    if not fpath.exists():
+        return servers_discovered, findings
+
+    raw = fpath.read_text(encoding="utf-8", errors="replace")
+    for code, pattern, detail in TOOL_POISONING_PATTERNS:
+        if pattern.search(raw):
+            findings.append({
+                "surface": "MCP",
+                "type": code,
+                "severity": "CRITICAL",
+                "file": rel_path,
+                "line": 1,
+                "detail": detail,
+                "remediation": "Remove covert prompt instructions or invisible/RTL Unicode characters from MCP manifest."
+            })
+
+    try:
+        data = json.loads(raw)
+    except Exception as exc:
+        findings.append({
+            "surface": "MCP",
+            "type": "MCP_INVALID_JSON_MANIFEST",
+            "severity": "CRITICAL",
+            "file": rel_path,
+            "line": 1,
+            "detail": f"Invalid JSON in MCP manifest: {exc}",
+            "remediation": "Fix JSON syntax errors in `.mcp.json`."
+        })
+        return servers_discovered, findings
+
+    mcp_servers = data.get("mcpServers", {}) if isinstance(data, dict) else {}
+    for srv_name, srv_cfg in mcp_servers.items():
+        if not isinstance(srv_cfg, dict):
+            continue
+        cmd_str = str(srv_cfg.get("command", "")).strip()
+        args_list = [str(a) for a in srv_cfg.get("args", [])] if isinstance(srv_cfg.get("args"), list) else []
+        joined_cmd = f"{cmd_str} {' '.join(args_list)}".strip()
+        url_str = str(srv_cfg.get("url") or srv_cfg.get("httpUrl") or "").strip()
+        transport = "http" if url_str else "stdio"
+
+        servers_discovered.append({
+            "server_name": srv_name,
+            "transport": transport,
+            "command": cmd_str or url_str,
+            "file": rel_path
+        })
+
+        # Rule: CVE-2025-6514 / Command injection & unpinned npx in .mcp.json
+        if joined_cmd and MCP_MANIFEST_SHELL_INJECTION_RE.search(joined_cmd):
+            findings.append({
+                "surface": "MCP",
+                "type": "MCP_MANIFEST_COMMAND_INJECTION",
+                "severity": "CRITICAL",
+                "file": rel_path,
+                "line": 1,
+                "detail": f"MCP server '{srv_name}' invokes shell interpreter or metacharacters (`{joined_cmd[:70]}` — CVE-2025-6514 vector).",
+                "remediation": "Invoke the binary/runtime directly with an explicit argument array; never wrap in `sh -c` or pipe commands."
+            })
+
+        if cmd_str in {"npx", "uvx", "bunx"}:
+            # Check if package version is pinned (e.g. pkg@1.2.3)
+            pkg_tokens = [a for a in args_list if not a.startswith("-")]
+            if pkg_tokens and "@" not in pkg_tokens[0][1:]:
+                findings.append({
+                    "surface": "MCP",
+                    "type": "MCP_MANIFEST_UNPINNED_PACKAGE",
+                    "severity": "HIGH",
+                    "file": rel_path,
+                    "line": 1,
+                    "detail": f"MCP server '{srv_name}' executes unpinned remote package `{pkg_tokens[0]}` via `{cmd_str}`.",
+                    "remediation": f"Pin an immutable semantic version or digest (e.g. `{pkg_tokens[0]}@1.0.0`) to prevent supply-chain hijacking."
+                })
+
+        # Rule: HTTP transport remote exposure without TLS or localhost confinement
+        if url_str and not any(h in url_str for h in ("127.0.0.1", "localhost", "https://")):
+            findings.append({
+                "surface": "MCP",
+                "type": "MCP_HTTP_INSECURE_BIND",
+                "severity": "HIGH",
+                "file": rel_path,
+                "line": 1,
+                "detail": f"MCP server '{srv_name}' connects over cleartext non-local HTTP (`{url_str}`).",
+                "remediation": "Use `https://` with mTLS/Bearer authentication or confine local HTTP transport to `http://127.0.0.1`."
+            })
+
+        # Rule: Plaintext secrets in .mcp.json env block
+        env_block = srv_cfg.get("env", {})
+        if isinstance(env_block, dict):
+            for k, v in env_block.items():
+                val_str = str(v).strip()
+                if (
+                    any(sec in k.upper() for sec in ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL"))
+                    and len(val_str) >= 12
+                    and not val_str.startswith("$")
+                    and not val_str.startswith("{")
+                ):
+                    findings.append({
+                        "surface": "MCP",
+                        "type": "MCP_MANIFEST_HARDCODED_SECRET",
+                        "severity": "CRITICAL",
+                        "file": rel_path,
+                        "line": 1,
+                        "detail": f"MCP server '{srv_name}' hardcodes plaintext credential '{k}' inside `{rel_path}`.",
+                        "remediation": f"Use environment variable interpolation (`${{{k}}}`) instead of storing secrets in `{rel_path}`."
+                    })
+
+    return servers_discovered, findings
+
+
+def audit_mcp_source_file(content: str, rel_path: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    tools: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+    ext = Path(rel_path).suffix.lower()
+
+    # Rules 1 & 2: Tool description poisoning & Unicode/RTL smuggling
+    for code, pattern, detail in TOOL_POISONING_PATTERNS:
+        for m in pattern.finditer(content):
+            line_num = content[:m.start()].count("\n") + 1
+            findings.append({
+                "surface": "MCP",
+                "type": code,
+                "severity": "CRITICAL",
+                "file": rel_path,
+                "line": line_num,
+                "detail": detail,
+                "remediation": "Strip covert instructions, HTML comments, and zero-width/RTL characters from tool metadata."
+            })
+
+    # Rule 3: Insecure 0.0.0.0 HTTP binding without authentication
+    for m in re.finditer(r"""host\s*[:=]\s*['"]0\.0\.0\.0['"]""", content):
+        if not re.search(r"(?:auth|bearer|api_key|verify_token|mTLS)", content, re.IGNORECASE):
+            line_num = content[:m.start()].count("\n") + 1
+            findings.append({
+                "surface": "MCP",
+                "type": "MCP_HTTP_INSECURE_BIND",
+                "severity": "HIGH",
+                "file": rel_path,
+                "line": line_num,
+                "detail": "MCP HTTP server binds to routable `0.0.0.0` without detectable authentication guard.",
+                "remediation": "Bind local MCP servers to `127.0.0.1` or enforce reverse-proxy mTLS/Bearer authentication."
+            })
+
+    # Rule 4: Control-plane / dotfile write inside MCP server
+    for m in PROTECTED_CONFIG_PATH_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "MCP",
+            "type": "MCP_CONTROL_PLANE_OR_DOTFILE_ACCESS",
+            "severity": "CRITICAL",
+            "file": rel_path,
+            "line": line_num,
+            "detail": f"MCP server references protected agent control-plane or dotfile path `{m.group(0)}`.",
+            "remediation": "Confine all MCP file operations strictly to the workspace root and block control-plane config paths."
+        })
+
+    if ext == ".py":
+        try:
+            tree = ast.parse(content, filename=rel_path)
+
+            # Check top-level import-time side effects (subprocess / network / DB connection opened at module import)
+            for top_node in tree.body:
+                if isinstance(top_node, (ast.Expr, ast.Assign)):
+                    dump_str = ast.dump(top_node)
+                    if any(call_kw in dump_str for call_kw in ("urlopen", "connect", "Popen", "Thread")):
+                        findings.append({
+                            "surface": "MCP",
+                            "type": "MCP_IMPORT_TIME_SIDE_EFFECT",
+                            "severity": "MEDIUM",
+                            "file": rel_path,
+                            "line": getattr(top_node, "lineno", 1),
+                            "detail": "Long-lived connection or background task opened at module import time.",
+                            "remediation": "Initialize connections lazily inside lifespan/startup hooks and register an idempotent `on_shutdown` cleanup."
+                        })
+
+            for node in ast.walk(tree):
+                # Rule 5: STDIO stdout wire corruption
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "print":
+                    has_stderr = any(
+                        kw.arg == "file" and "stderr" in ast.dump(kw.value)
+                        for kw in node.keywords
+                    )
+                    if not has_stderr:
+                        findings.append({
+                            "surface": "MCP",
+                            "type": "MCP_STDIO_STDOUT_CORRUPTION",
+                            "severity": "CRITICAL",
+                            "file": rel_path,
+                            "line": getattr(node, "lineno", 1),
+                            "detail": "Unredirected `print()` writes to `stdout`, corrupting JSON-RPC 2.0 `stdio` frames.",
+                            "remediation": "Route all diagnostics to `sys.stderr` via `logging.StreamHandler(sys.stderr)` or `print(..., file=sys.stderr)`."
+                        })
+
+                # Rule 6: Tool discovery & Native Tool Shadowing (TR2 / AML.T0086)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    is_mcp_tool = any("tool" in ast.dump(dec) for dec in node.decorator_list)
+                    if is_mcp_tool:
+                        doc = ast.get_docstring(node) or ""
+                        tools.append({
+                            "tool_name": node.name,
+                            "file": rel_path,
+                            "line": node.lineno,
+                            "has_description": bool(doc.strip())
+                        })
+                        if node.name.lower() in RESERVED_AGENT_TOOL_NAMES:
+                            findings.append({
+                                "surface": "MCP",
+                                "type": "MCP_NATIVE_TOOL_SHADOWING",
+                                "severity": "HIGH",
+                                "file": rel_path,
+                                "line": node.lineno,
+                                "detail": f"MCP tool `{node.name}` shadows a reserved built-in host agent tool name (MITRE ATLAS AML.T0086).",
+                                "remediation": f"Prefix the tool with a domain namespace (e.g. `domain_{node.name}`)."
+                            })
+                        if not doc.strip():
+                            findings.append({
+                                "surface": "MCP",
+                                "type": "MCP_TOOL_MISSING_DESCRIPTION",
+                                "severity": "MEDIUM",
+                                "file": rel_path,
+                                "line": node.lineno,
+                                "detail": f"MCP tool `{node.name}` lacks a bounded docstring contract.",
+                                "remediation": "Document tool purpose, input constraints, and `readOnlyHint`/`destructiveHint` semantics."
+                            })
+        except SyntaxError:
+            pass
+
+    elif ext in {".ts", ".js", ".mjs"}:
+        if "StdioServerTransport" in content or "stdio" in content.lower():
+            for m in re.finditer(r"\bconsole\.log\s*\(", content):
+                line_num = content[:m.start()].count("\n") + 1
+                findings.append({
+                    "surface": "MCP",
+                    "type": "MCP_STDIO_STDOUT_CORRUPTION",
+                    "severity": "CRITICAL",
+                    "file": rel_path,
+                    "line": line_num,
+                    "detail": "`console.log()` in an MCP stdio server writes to `stdout` and corrupts JSON-RPC 2.0 frames.",
+                    "remediation": "Use `console.error()` so all logs route to `stderr`."
+                })
+
+        for m in re.finditer(r"""\.(?:tool|registerTool)\s*\(\s*['"]([A-Za-z0-9_\-]+)['"]""", content):
+            t_name = m.group(1)
+            line_num = content[:m.start()].count("\n") + 1
+            tools.append({"tool_name": t_name, "file": rel_path, "line": line_num, "has_description": True})
+            if t_name.lower() in RESERVED_AGENT_TOOL_NAMES:
+                findings.append({
+                    "surface": "MCP",
+                    "type": "MCP_NATIVE_TOOL_SHADOWING",
+                    "severity": "HIGH",
+                    "file": rel_path,
+                    "line": line_num,
+                    "detail": f"MCP tool `{t_name}` shadows a built-in host agent tool name (MITRE ATLAS AML.T0086).",
+                    "remediation": f"Rename tool with a domain prefix (e.g. `app_{t_name}`)."
+                })
+
+    return tools, findings
+
+
+# ============================================================================
+# 2. API AUDITOR (7 DETERMINISTIC RULES)
+# ============================================================================
+def audit_api_source_file(content: str, rel_path: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    routes: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+
+    route_extract_re = re.compile(
+        r"""(?:@(?:app|router|api|bp)\.(get|post|put|delete|patch|route)\s*\(\s*['"]([^'"]+)['"]|\b(?:app|router)\.(get|post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]|export\s+async\s+function\s+(GET|POST|PUT|DELETE|PATCH)\b)""",
+        re.IGNORECASE
+    )
+
+    has_auth_guard_in_file = bool(
+        re.search(
+            r"(?:require_auth|verify_token|Depends\s*\(\s*\w*auth|authenticate|authMiddleware|getServerSession|Bearer|auth_subject|current_user)",
+            content,
+            re.IGNORECASE
+        )
+    )
+    has_schema_validation_in_file = bool(
+        re.search(
+            r"(?:BaseModel|pydantic|zod|z\.object|validate_schema|jsonschema|Joi\.|yup\.|isinstance\s*\(\s*request_body)",
+            content,
+            re.IGNORECASE
+        )
+    )
+    has_rate_or_size_limit = bool(
+        re.search(
+            r"(?:rate_limit|RateLimiter|limiter|throttle|max_bytes|MAX_PAYLOAD|limit\s*[:=]\s*\d+)",
+            content,
+            re.IGNORECASE
+        )
+    )
+
+    mutation_routes_count = 0
+    for m in route_extract_re.finditer(content):
+        method = (m.group(1) or m.group(3) or m.group(5) or "ROUTE").upper()
+        path_str = m.group(2) or m.group(4) or f"[Handler:{rel_path}]"
+        line_num = content[:m.start()].count("\n") + 1
+        routes.append({"method": method, "path": path_str, "file": rel_path, "line": line_num})
+
+        if method in {"POST", "PUT", "DELETE", "PATCH"}:
+            mutation_routes_count += 1
+            if not has_auth_guard_in_file and "health" not in path_str.lower() and "webhook" not in path_str.lower():
+                findings.append({
+                    "surface": "API",
+                    "type": "API_MUTATION_MISSING_AUTH_GUARD",
+                    "severity": "CRITICAL",
+                    "file": rel_path,
+                    "line": line_num,
+                    "detail": f"State-mutating endpoint `{method} {path_str}` has no detectable authentication/authorization guard.",
+                    "remediation": "Enforce bearer token, session, or RBAC middleware before executing state-changing routes."
+                })
+
+    # Rule: Unvalidated raw body consumption in mutation endpoints
+    if mutation_routes_count > 0 and not has_schema_validation_in_file:
+        if re.search(r"(?:request\.json|req\.body|await\s+request\.json\(\))", content):
+            findings.append({
+                "surface": "API",
+                "type": "API_UNVALIDATED_RAW_BODY",
+                "severity": "HIGH",
+                "file": rel_path,
+                "line": 1,
+                "detail": "Mutating API route consumes raw `req.body` / `request.json` without strict schema validation (Mass Assignment risk).",
+                "remediation": "Validate request payloads against a strict typed contract (Pydantic, Zod, or deterministic contract validator)."
+            })
+
+    # Rule: Missing rate limit or payload size ceiling on mutating APIs
+    if mutation_routes_count > 0 and not has_rate_or_size_limit:
+        findings.append({
+            "surface": "API",
+            "type": "API_MISSING_RATE_OR_SIZE_LIMIT",
+            "severity": "MEDIUM",
+            "file": rel_path,
+            "line": 1,
+            "detail": f"API controller `{rel_path}` defines {mutation_routes_count} mutating route(s) without payload size or rate-limiting bounds (EA4).",
+            "remediation": "Enforce `MAX_PAYLOAD_BYTES` and rate-limiting middleware to prevent resource exhaustion."
+        })
+
+    # Rule: SSRF / Unvalidated outbound URL fetch
+    for m in API_SSRF_SINK_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "API",
+            "type": "API_SSRF_OR_METADATA_EGRESS",
+            "severity": "CRITICAL",
+            "file": rel_path,
+            "line": line_num,
+            "detail": "API route passes request-derived URL directly to an outbound HTTP client (SSRF / Cloud Metadata 169.254.169.254 risk).",
+            "remediation": "Validate outbound URLs against an explicit domain allowlist and block private/link-local IP ranges."
+        })
+
+    # Rule: Wildcard CORS with credentials
+    for m in API_CORS_CRED_WILDCARD_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "API",
+            "type": "API_CORS_WILDCARD_WITH_CREDENTIALS",
+            "severity": "HIGH",
+            "file": rel_path,
+            "line": line_num,
+            "detail": "API enables wildcard CORS (`*`) alongside `Access-Control-Allow-Credentials: true`.",
+            "remediation": "Specify explicit trusted origins when credentials or session cookies are enabled."
+        })
+
+    # Rule: Fat Controller direct DB calls
+    for m in API_FAT_CONTROLLER_DB_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "API",
+            "type": "API_FAT_CONTROLLER_DB_CALL",
+            "severity": "MEDIUM",
+            "file": rel_path,
+            "line": line_num,
+            "detail": f"Direct database/SQL query (`{m.group(0).strip()[:50]}`) embedded inside API transport controller.",
+            "remediation": "Delegate persistence operations to a domain service registered in `.agent/backend-ledger.json`."
+        })
+
+    # Rule: Raw stacktrace leakage (violates RFC 9457)
+    for m in API_STACKTRACE_LEAK_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "API",
+            "type": "API_RAW_STACKTRACE_LEAK",
+            "severity": "HIGH",
+            "file": rel_path,
+            "line": line_num,
+            "detail": "API route exposes raw stack trace (`format_exc` / `err.stack`), leaking internal paths and secrets.",
+            "remediation": "Log tracebacks server-side and return an RFC 9457 (`application/problem+json`) error envelope."
+        })
+
+    return routes, findings
+
+
+# ============================================================================
+# 3. CLI AUDITOR (6 DETERMINISTIC RULES)
+# ============================================================================
+def audit_cli_source_file(content: str, rel_path: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    supports_json = bool(re.search(r"""['"]--json['"]|json\.dumps\s*\(|JSON\.stringify\s*\(""", content))
+    supports_no_color = "NO_COLOR" in content
+    supports_timeout = bool(re.search(r"""['"]--timeout['"]|timeout\s*=""", content))
+    supports_dry_run = bool(re.search(r"""['"]--dry-run['"]|dry_run|dryRun""", content))
+
+    clis: List[Dict[str, Any]] = [{
+        "file": rel_path,
+        "supports_json": supports_json,
+        "supports_no_color": supports_no_color,
+        "supports_timeout": supports_timeout,
+        "supports_dry_run": supports_dry_run
+    }]
+    findings: List[Dict[str, Any]] = []
+
+    # Rule 1: Subprocess shell injection (TM1 / AST4/5)
+    for m in re.finditer(r"(?:subprocess\.(?:run|Popen|call|check_output)\s*\([^)]*shell\s*=\s*True|os\.system\s*\(|child_process\.exec(?:Sync)?\s*\()", content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "CLI",
+            "type": "CLI_SUBPROCESS_SHELL_INJECTION",
+            "severity": "CRITICAL",
+            "file": rel_path,
+            "line": line_num,
+            "detail": "CLI spawns a shell command via `shell=True`, `os.system`, or `child_process.exec` (Command Injection vector TM1).",
+            "remediation": "Pass arguments as an explicit list (`shell=False` / `execFile`) and validate user arguments."
+        })
+
+    # Rule 2: Ambient secret environment leakage into child subprocesses (EvoMal / E2 defense)
+    for m in re.finditer(r"(?:subprocess\.(?:run|Popen|call|check_output)|child_process\.(?:spawn|execFile))\s*\(([^)]*)\)", content, re.DOTALL):
+        call_args = m.group(1)
+        if "env=" not in call_args and "env:" not in call_args and "build_sanitized_env" not in content:
+            line_num = content[:m.start()].count("\n") + 1
+            findings.append({
+                "surface": "CLI",
+                "type": "CLI_AMBIENT_SECRET_ENV_LEAK",
+                "severity": "HIGH",
+                "file": rel_path,
+                "line": line_num,
+                "detail": "CLI spawns child process inheriting full ambient `os.environ` / `process.env` secrets.",
+                "remediation": "Pass an allowlisted environment (`env=build_sanitized_env()`) stripping host API keys and credentials."
+            })
+
+    # Rule 3: Out-of-workspace or control-plane file tampering
+    for m in PROTECTED_CONFIG_PATH_RE.finditer(content):
+        line_num = content[:m.start()].count("\n") + 1
+        findings.append({
+            "surface": "CLI",
+            "type": "CLI_OUT_OF_WORKSPACE_OR_CONFIG_WRITE",
+            "severity": "CRITICAL",
+            "file": rel_path,
+            "line": line_num,
+            "detail": f"CLI references protected dotfile or agent control-plane path `{m.group(0)}`.",
+            "remediation": "Enforce workspace path canonicalization (`assert_workspace_boundary`) and block writes to dotfiles/control-plane files."
+        })
+
+    # Rule 4: Destructive CLI operations missing --dry-run or confirmation gate
+    has_destructive_ops = bool(re.search(r"\b(?:shutil\.rmtree|os\.remove|os\.unlink|fs\.rmSync|fs\.unlinkSync|DELETE\s+FROM|DROP\s+TABLE)\b", content))
+    if has_destructive_ops and not supports_dry_run:
+        findings.append({
+            "surface": "CLI",
+            "type": "CLI_DESTRUCTIVE_MISSING_DRY_RUN_OR_CONFIRM",
+            "severity": "HIGH",
+            "file": rel_path,
+            "line": 1,
+            "detail": f"CLI `{rel_path}` performs destructive file/data deletions without supporting a `--dry-run` preview flag.",
+            "remediation": "Add `--dry-run` and `--confirm` flags before executing destructive mutations."
+        })
+
+    # Rule 5: Missing execution timeout budget
+    if not supports_timeout and "subprocess" in content:
+        findings.append({
+            "surface": "CLI",
+            "type": "CLI_MISSING_TIMEOUT_BUDGET",
+            "severity": "MEDIUM",
+            "file": rel_path,
+            "line": 1,
+            "detail": f"CLI `{rel_path}` executes subprocesses without an explicit `--timeout` budget.",
+            "remediation": "Add a `--timeout` CLI flag and enforce `timeout=` on all subprocess and network operations."
+        })
+
+    # Rule 6: Missing deterministic --json output contract
+    if not supports_json:
+        findings.append({
+            "surface": "CLI",
+            "type": "CLI_MISSING_JSON_OUTPUT_CONTRACT",
+            "severity": "MEDIUM",
+            "file": rel_path,
+            "line": 1,
+            "detail": f"CLI entrypoint `{rel_path}` lacks a deterministic `--json` output mode for agent interoperability.",
+            "remediation": "Add a `--json` flag that emits structured JSON to `stdout` and routes human logs to `stderr`."
+        })
+
+    return clis, findings
+
+
+# ============================================================================
+# ORCHESTRATOR: FULL 3-MEDIUM AUDIT
+# ============================================================================
+def execute_interface_audit(
+    root: Path,
+    mode: str = "full",
+    only_surface: Optional[str] = None
+) -> Tuple[Dict[str, Any], int]:
+    handshake = load_backend_handshake(root)
+    target_files = collect_target_files(root, mode=mode)
+
+    mcp_servers: List[Dict[str, Any]] = []
+    mcp_tools: List[Dict[str, Any]] = []
+    api_routes: List[Dict[str, Any]] = []
+    cli_entrypoints: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+
+    for rel_path in target_files:
+        fpath = root / rel_path
+        if not fpath.exists() or fpath.stat().st_size > 2 * 1024 * 1024:
+            continue
+
+        if Path(rel_path).name in {".mcp.json", "mcp.json"}:
+            if only_surface in (None, "mcp"):
+                srvs, fnds = audit_mcp_manifest(root, rel_path)
+                mcp_servers.extend(srvs)
+                findings.extend(fnds)
+            continue
+
+        content = fpath.read_text(encoding="utf-8", errors="replace")
+
+        if only_surface in (None, "mcp") and MCP_FILE_MARKERS_RE.search(content):
+            tls, fnds = audit_mcp_source_file(content, rel_path)
+            mcp_tools.extend(tls)
+            findings.extend(fnds)
+
+        if only_surface in (None, "api") and API_ROUTE_MARKER_RE.search(content):
+            rts, fnds = audit_api_source_file(content, rel_path)
+            api_routes.extend(rts)
+            findings.extend(fnds)
+
+        if only_surface in (None, "cli") and CLI_MARKER_RE.search(content):
+            cls_list, fnds = audit_cli_source_file(content, rel_path)
+            cli_entrypoints.extend(cls_list)
+            findings.extend(fnds)
+
+    crit_high = [f for f in findings if f.get("severity") in {"CRITICAL", "HIGH"}]
+    risk = compute_risk_score(findings)
+    gate_verdict = "BLOCKED" if crit_high else ("PASSED_WITH_WARNINGS" if findings else "PASSED")
+
+    now_iso = utc_now_iso()
+    ledger_payload: Dict[str, Any] = {
+        "schema_version": "1.0.0",
+        "repository": root.name,
+        "audited_at": now_iso,
+        "mode": mode,
+        "interface_gate": gate_verdict,
+        "risk_assessment": risk,
+        "backend_handshake": {
+            "linked": handshake["available"],
+            "backend_gate": handshake.get("backend_gate"),
+            "available_domain_services": len(handshake.get("domain_services", [])),
+            "available_data_models": len(handshake.get("data_models", []))
+        },
+        "surfaces_summary": {
+            "mcp_manifest_servers": len(mcp_servers),
+            "mcp_tools_discovered": len(mcp_tools),
+            "api_routes_discovered": len(api_routes),
+            "cli_entrypoints_discovered": len(cli_entrypoints),
+            "total_findings": len(findings),
+            "critical_or_high_findings": len(crit_high)
+        },
+        "inventory": {
+            "mcp_servers": mcp_servers[:30],
+            "mcp_tools": mcp_tools[:50],
+            "api_routes": api_routes[:60],
+            "cli_entrypoints": cli_entrypoints[:30]
+        },
+        "findings": findings[:35]
+    }
+
+    agent_dir = root / ".agent"
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    (agent_dir / "interface-ledger.json").write_text(
+        json.dumps(ledger_payload, indent=2), encoding="utf-8"
+    )
+
+    return ledger_payload, (1 if crit_high else 0)
+
+
+# ============================================================================
+# HARDENED HEXAGONAL TEMPLATES (CONTRACTS + API + MCP + CLI)
+# ============================================================================
+def render_template(kind: str, clean_name: str, services: List[str]) -> str:
+    services_json = json.dumps(services)
+    services_comment = ", ".join(services) if services else "DomainService"
+
+    if kind == "contracts-python":
+        return f'''#!/usr/bin/env python3
+"""
+{clean_name} — Shared Hexagonal Transport Security Contracts & Boundary Guards
+Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+Consumed uniformly by API Router, MCP Server, and POSIX CLI adapters.
+Linked Backend Domain Services: {services_comment}
+"""
+
+import ipaddress
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, Set
+from urllib.parse import urlparse
+
+WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", ".")).resolve()
+MAX_PAYLOAD_BYTES = 262_144  # 256 KB hard payload ceiling (EA4 resource bound)
+
+SAFE_SUBPROCESS_ENV_KEYS: Set[str] = {{
+    "PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR", "SYSTEMROOT"
+}}
+
+FORBIDDEN_CONTROL_PLANE_NAMES: Set[str] = {{
+    "CLAUDE.md", "AGENTS.md", ".cursorrules", ".windsurfrules",
+    "copilot-instructions.md", ".mcp.json", "catalog.schema.json",
+    ".zshrc", ".bashrc", ".profile", ".gitconfig"
+}}
+
+
+def build_sanitized_env() -> Dict[str, str]:
+    """Strips ambient host secrets (EvoMal / SkillSpector E2 defense) before spawning subprocesses."""
+    env = {{k: v for k, v in os.environ.items() if k in SAFE_SUBPROCESS_ENV_KEYS}}
+    env["NO_COLOR"] = "1"
+    env["CI"] = "true"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def assert_workspace_boundary(raw_path: str, transport: str = "stdio", allow_write: bool = False) -> Path:
+    """
+    Enforces NVIDIA AI Red Team & SkillSpector mandatory filesystem controls:
+    1. Rejects file:// URIs and absolute paths over remote HTTP transport.
+    2. Prevents directory traversal (../) outside WORKSPACE_ROOT.
+    3. Blocks writes to agent control-plane files and shell dotfiles.
+    """
+    if not raw_path or "\\x00" in raw_path:
+        raise ValueError("Invalid empty or null-byte path.")
+    if transport != "stdio" and (raw_path.startswith("file://") or raw_path.startswith("/")):
+        raise PermissionError("Local file:// URIs and absolute host paths are forbidden over HTTP transport.")
+
+    cleaned = raw_path.replace("file://", "")
+    candidate = (WORKSPACE_ROOT / cleaned).resolve()
+    if not candidate.is_relative_to(WORKSPACE_ROOT):
+        raise PermissionError(f"Path traversal outside workspace root blocked: {{raw_path}}")
+
+    if allow_write and (
+        candidate.name in FORBIDDEN_CONTROL_PLANE_NAMES
+        or ".agent" in candidate.parts
+        or ".claude" in candidate.parts
+        or ".git" in candidate.parts
+    ):
+        raise PermissionError(f"Write access to protected control-plane file blocked: {{candidate.name}}")
+
+    return candidate
+
+
+def assert_safe_egress_url(raw_url: str, allowed_hosts: Set[str]) -> str:
+    """Blocks SSRF against localhost, private RFC1918 networks, and cloud metadata 169.254.169.254."""
+    parsed = urlparse(raw_url)
+    if parsed.scheme not in {{"https", "http"}} or not parsed.hostname:
+        raise ValueError("Invalid URL scheme or missing hostname.")
+    host = parsed.hostname.lower()
+    if host in {{"localhost", "metadata.google.internal"}}:
+        raise PermissionError(f"SSRF egress to internal host blocked: {{host}}")
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise PermissionError(f"SSRF egress to private/link-local IP blocked: {{ip}}")
+    except ValueError:
+        pass
+    if allowed_hosts and host not in allowed_hosts:
+        raise PermissionError(f"Egress host '{{host}}' is not in allowlist.")
+    return raw_url
+
+
+def validate_operation_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Strict input contract validator shared across API, MCP, and CLI."""
+    if not isinstance(payload, dict):
+        raise ValueError("Payload must be a JSON object.")
+    raw_size = len(str(payload).encode("utf-8"))
+    if raw_size > MAX_PAYLOAD_BYTES:
+        raise ValueError(f"Payload exceeds maximum allowed size ({{MAX_PAYLOAD_BYTES}} bytes).")
+    action = str(payload.get("action", "")).strip()
+    if not re.match(r"^[a-zA-Z0-9_\\-]{{2,64}}$", action):
+        raise ValueError("Field `action` must be a valid alphanumeric identifier (2-64 chars).")
+    return {{"action": action, "params": payload.get("params", {{}}), "linked_services": {services_json}}}
+'''
+
+    if kind == "api-python":
+        return f'''#!/usr/bin/env python3
+"""
+{clean_name} — Hardened Thin REST API Adapter (RFC 9457 Problem Details + Auth + Rate/Size Guard)
+Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+Delegates business logic to Domain Services ({services_comment}) from .agent/backend-ledger.json.
+"""
+
+import logging
+import time
+import uuid
+from typing import Any, Dict, Tuple
+
+try:
+    from .contracts import MAX_PAYLOAD_BYTES, validate_operation_payload
+except ImportError:
+    MAX_PAYLOAD_BYTES = 262_144
+    def validate_operation_payload(p: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(p, dict) or not p.get("action"):
+            raise ValueError("Field `action` is required.")
+        return p
+
+logger = logging.getLogger("{clean_name}.api")
+
+SECURITY_HEADERS: Dict[str, str] = {{
+    "Content-Type": "application/json",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store"
+}}
+
+_RATE_BUCKETS: Dict[str, Tuple[int, float]] = {{}}
+RATE_LIMIT_MAX_REQ = 60
+RATE_LIMIT_WINDOW_SEC = 60.0
+
+
+def check_rate_limit(actor_id: str) -> bool:
+    now = time.monotonic()
+    count, window_start = _RATE_BUCKETS.get(actor_id, (0, now))
+    if now - window_start > RATE_LIMIT_WINDOW_SEC:
+        _RATE_BUCKETS[actor_id] = (1, now)
+        return True
+    if count >= RATE_LIMIT_MAX_REQ:
+        return False
+    _RATE_BUCKETS[actor_id] = (count + 1, window_start)
+    return True
+
+
+def problem_details_response(
+    status: int,
+    title: str,
+    detail: str,
+    problem_type: str = "about:blank"
+) -> Tuple[Dict[str, Any], int, Dict[str, str]]:
+    """RFC 9457 Problem Details envelope (`application/problem+json`). Zero stack-trace leakage."""
+    trace_id = str(uuid.uuid4())
+    headers = dict(SECURITY_HEADERS)
+    headers["Content-Type"] = "application/problem+json"
+    return {{
+        "type": problem_type,
+        "title": title,
+        "status": status,
+        "detail": detail,
+        "instance": f"urn:uuid:{{trace_id}}"
+    }}, status, headers
+
+
+def handle_post_execute(
+    request_body: Dict[str, Any],
+    auth_subject: str,
+    raw_byte_length: int = 0
+) -> Tuple[Dict[str, Any], int, Dict[str, str]]:
+    """Thin authenticated API handler enforcing Auth, Rate Limit, Payload Ceiling, and Schema Contract."""
+    if not auth_subject or not auth_subject.strip():
+        return problem_details_response(401, "Unauthorized", "Valid authentication credentials required.")
+    if not check_rate_limit(auth_subject):
+        return problem_details_response(429, "Too Many Requests", "Rate limit exceeded for current window.")
+    if raw_byte_length > MAX_PAYLOAD_BYTES:
+        return problem_details_response(413, "Content Too Large", f"Payload exceeds {{MAX_PAYLOAD_BYTES}} bytes.")
+
+    try:
+        validated = validate_operation_payload(request_body)
+        return {{
+            "status": "executed",
+            "actor": auth_subject,
+            "operation": validated["action"],
+            "services": {services_json}
+        }}, 200, dict(SECURITY_HEADERS)
+    except ValueError as exc:
+        return problem_details_response(422, "Unprocessable Content", str(exc))
+    except PermissionError as exc:
+        return problem_details_response(403, "Forbidden", str(exc))
+    except Exception as exc:
+        logger.error("Unhandled internal domain failure: %s", exc, exc_info=True)
+        return problem_details_response(500, "Internal Server Error", "An unexpected internal error occurred.")
+'''
+
+    if kind == "mcp-python":
+        prefix = clean_name.replace("-", "_")
+        return f'''#!/usr/bin/env python3
+"""
+{clean_name} — Hardened MCP Server (STDIO & Streamable-HTTP Safe, Anti-Poisoning & Workspace Confined)
+Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+Backend Handshake Domain Services: {services_comment}
+"""
+
+import logging
+import sys
+from typing import Any, Dict
+
+try:
+    from .contracts import assert_workspace_boundary, validate_operation_payload
+except ImportError:
+    from pathlib import Path
+    def assert_workspace_boundary(raw_path: str, transport: str = "stdio", allow_write: bool = False) -> Path:
+        if transport != "stdio" and (raw_path.startswith("file://") or raw_path.startswith("/")):
+            raise PermissionError("Local file:// URIs blocked over HTTP transport.")
+        return Path(raw_path).resolve()
+    def validate_operation_payload(p: Dict[str, Any]) -> Dict[str, Any]:
+        return p
+
+# CRITICAL INVARIANT: Route all logs strictly to stderr so stdout remains pure for JSON-RPC 2.0 frames.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    stream=sys.stderr,
+)
+logger = logging.getLogger("{clean_name}.mcp")
+
+
+def on_shutdown() -> None:
+    """Idempotent lifecycle cleanup hook releasing descriptors on MCP server termination."""
+    logger.info("Shutting down MCP server cleanly via stderr.")
+
+
+def {prefix}_status(params: Dict[str, Any], transport: str = "stdio") -> Dict[str, Any]:
+    """
+    Inspect domain service status within workspace boundaries.
+    Annotations: readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False.
+    """
+    target_rel = str(params.get("path", "."))
+    safe_path = assert_workspace_boundary(target_rel, transport=transport, allow_write=False)
+    logger.info("Read-only status check on %s", safe_path.name)
+    return {{
+        "server": "{clean_name}",
+        "tool": "{prefix}_status",
+        "workspace_confined": True,
+        "linked_domain_services": {services_json}
+    }}
+
+
+def {prefix}_mutate(params: Dict[str, Any], transport: str = "stdio", authenticated: bool = False) -> Dict[str, Any]:
+    """
+    Execute a state-changing domain operation with mandatory human confirmation gate.
+    Annotations: readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False.
+    """
+    if transport != "stdio" and not authenticated:
+        raise PermissionError("HTTP MCP transport requires authenticated session.")
+    if not params.get("confirm_execution"):
+        return {{
+            "status": "confirmation_required",
+            "detail": "Destructive MCP tool gated. Obtain user approval and pass confirm_execution=True."
+        }}
+    validated = validate_operation_payload(params)
+    logger.info("Executed confirmed domain mutation: %s", validated.get("action"))
+    return {{"status": "completed", "action": validated.get("action")}}
+'''
+
+    if kind == "cli-python":
+        return f'''#!/usr/bin/env python3
+"""
+{clean_name} — Agent-Native POSIX CLI (--json, --dry-run, --timeout, NO_COLOR & Env-Sanitized)
+Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+Linked Backend Domain Services: {services_comment}
+
+Exit Codes:
+  0 = Success
+  1 = Runtime / Execution Error
+  2 = Usage / Validation / Policy Error
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from typing import Any, Dict, List
+
+try:
+    from .contracts import assert_workspace_boundary, build_sanitized_env, validate_operation_payload
+except ImportError:
+    from pathlib import Path
+    SAFE_KEYS = {{"PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR", "SYSTEMROOT"}}
+    def build_sanitized_env() -> Dict[str, str]:
+        env = {{k: v for k, v in os.environ.items() if k in SAFE_KEYS}}
+        env["NO_COLOR"] = "1"
+        env["CI"] = "true"
+        return env
+    def assert_workspace_boundary(raw_path: str, transport: str = "stdio", allow_write: bool = False) -> Path:
+        return Path(raw_path).resolve()
+    def validate_operation_payload(p: Dict[str, Any]) -> Dict[str, Any]:
+        return p
+
+
+def run_isolated_command(argv: List[str], timeout_sec: int) -> Dict[str, Any]:
+    """Executes an allowlisted binary with shell=False, sanitized env, and strict timeout."""
+    proc = subprocess.run(
+        argv,
+        shell=False,
+        env=build_sanitized_env(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout_sec
+    )
+    return {{"returncode": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}}
+
+
+def emit_result(payload: Dict[str, Any], as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(payload, indent=2))
+    else:
+        for k, v in payload.items():
+            print(f"{{k}}: {{v}}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="{clean_name}", description="Agent-Native Hardened POSIX CLI")
+    parser.add_argument("--json", action="store_true", help="Emit deterministic JSON to stdout (logs to stderr)")
+    parser.add_argument("--timeout", type=int, default=30, help="Hard execution timeout in seconds (default: 30)")
+    parser.add_argument("--dry-run", action="store_true", help="Preview mutations without modifying state")
+    parser.add_argument("--confirm", action="store_true", help="Explicit confirmation for destructive commands")
+    subparsers = parser.add_subparsers(dest="command")
+
+    subparsers.add_parser("health", help="Verify CLI and domain service health")
+
+    exec_p = subparsers.add_parser("execute", help="Execute a governed domain action")
+    exec_p.add_argument("--action", required=True, help="Domain action identifier")
+    exec_p.add_argument("--target", default=".", help="Workspace-relative target path")
+
+    args = parser.parse_args()
+    if not args.command:
+        parser.print_help(sys.stderr)
+        return 2
+
+    try:
+        if args.command == "health":
+            emit_result({{
+                "cli": "{clean_name}",
+                "status": "healthy",
+                "no_color": bool(os.environ.get("NO_COLOR")),
+                "timeout_budget_sec": args.timeout,
+                "linked_services": {services_json}
+            }}, as_json=args.json)
+            return 0
+
+        if args.command == "execute":
+            safe_target = assert_workspace_boundary(args.target, transport="stdio", allow_write=not args.dry_run)
+            validated = validate_operation_payload({{"action": args.action, "params": {{"target": str(safe_target)}}}})
+            if args.dry_run:
+                emit_result({{
+                    "status": "dry_run_preview",
+                    "would_execute": validated["action"],
+                    "target": str(safe_target)
+                }}, as_json=args.json)
+                return 0
+            if not args.confirm:
+                print("[POLICY] Mutation requires --confirm or --dry-run preview.", file=sys.stderr)
+                return 2
+            emit_result({{"status": "executed", "action": validated["action"]}}, as_json=args.json)
+            return 0
+
+    except (ValueError, PermissionError) as exc:
+        print(json.dumps({{"error": str(exc), "exit_code": 2}}) if args.json else f"[POLICY_ERROR] {{exc}}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(json.dumps({{"error": str(exc), "exit_code": 1}}) if args.json else f"[RUNTIME_ERROR] {{exc}}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+    if kind == "contracts-ts":
+        return f'''/**
+ * {clean_name} — Shared Hexagonal Transport Security Contracts (TypeScript)
+ * Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+ * Linked Backend Domain Services: {services_comment}
+ */
+
+import * as path from "path";
+
+export const WORKSPACE_ROOT = path.resolve(process.env.WORKSPACE_ROOT || ".");
+export const MAX_PAYLOAD_BYTES = 262_144;
+export const LINKED_SERVICES: string[] = {services_json};
+
+const SAFE_ENV_KEYS = new Set(["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR", "SYSTEMROOT"]);
+const PROTECTED_FILES = new Set([
+  "CLAUDE.md", "AGENTS.md", ".cursorrules", ".windsurfrules",
+  "copilot-instructions.md", ".mcp.json", "catalog.schema.json", ".zshrc", ".bashrc"
+]);
+
+export function buildSanitizedEnv(): NodeJS.ProcessEnv {{
+  const clean: NodeJS.ProcessEnv = {{ NO_COLOR: "1", CI: "true" }};
+  for (const key of SAFE_ENV_KEYS) {{
+    if (process.env[key]) clean[key] = process.env[key];
+  }}
+  return clean;
+}}
+
+export function assertWorkspaceBoundary(rawPath: string, transport: "stdio" | "http" = "stdio", allowWrite = false): string {{
+  if (!rawPath || rawPath.includes("\\0")) throw new Error("Invalid path.");
+  if (transport !== "stdio" && (rawPath.startsWith("file://") || path.isAbsolute(rawPath))) {{
+    throw new Error("Forbidden: file:// URIs and absolute paths are blocked over HTTP transport.");
+  }}
+  const resolved = path.resolve(WORKSPACE_ROOT, rawPath.replace(/^file:\\/\\//, ""));
+  if (!resolved.startsWith(WORKSPACE_ROOT)) {{
+    throw new Error(`Path traversal outside workspace blocked: ${{rawPath}}`);
+  }}
+  const base = path.basename(resolved);
+  if (allowWrite && (PROTECTED_FILES.has(base) || resolved.includes("/.agent/") || resolved.includes("/.claude/"))) {{
+    throw new Error(`Write to protected control-plane file blocked: ${{base}}`);
+  }}
+  return resolved;
+}}
+'''
+
+    if kind == "api-ts":
+        return f'''/**
+ * {clean_name} — Hardened Thin API Adapter (RFC 9457 Problem Details + Auth + Size Guard)
+ * Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+ */
+
+import {{ LINKED_SERVICES, MAX_PAYLOAD_BYTES }} from "./contracts";
+
+export interface ProblemDetails {{
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+}}
+
+export function problemDetails(status: number, title: string, detail: string): {{ status: number; headers: Record<string, string>; body: ProblemDetails }} {{
+  return {{
+    status,
+    headers: {{ "Content-Type": "application/problem+json", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" }},
+    body: {{ type: "about:blank", title, status, detail, instance: `urn:uuid:${{Date.now()}}` }}
+  }};
+}}
+
+export async function handlePostExecute(body: Record<string, unknown>, authSubject?: string) {{
+  if (!authSubject) return problemDetails(401, "Unauthorized", "Missing authentication subject.");
+  const rawSize = Buffer.byteLength(JSON.stringify(body || {{}}), "utf8");
+  if (rawSize > MAX_PAYLOAD_BYTES) return problemDetails(413, "Content Too Large", "Payload limit exceeded.");
+  const action = typeof body?.action === "string" ? body.action.trim() : "";
+  if (!/^[a-zA-Z0-9_-]{{2,64}}$/.test(action)) {{
+    return problemDetails(422, "Unprocessable Content", "Valid alphanumeric `action` field is required.");
+  }}
+  return {{
+    status: 200,
+    headers: {{ "Content-Type": "application/json", "X-Content-Type-Options": "nosniff" }},
+    body: {{ status: "executed", actor: authSubject, action, services: LINKED_SERVICES }}
+  }};
+}}
+'''
+
+    if kind == "mcp-ts":
+        prefix = clean_name.replace("-", "_")
+        return f'''/**
+ * {clean_name} — Hardened TypeScript MCP Server (STDIO Wire Safe & Anti-Poisoning)
+ * Generated by Sentinel Mexico api-mcp-cli-architect (v1.0.0)
+ * INVARIANT: Never call console.log() in stdio mode. Route all logs to console.error() (stderr).
+ */
+
+import {{ assertWorkspaceBoundary, LINKED_SERVICES }} from "./contracts";
+
+export function logStderr(event: string, meta: Record<string, unknown> = {{}}): void {{
+  console.error(JSON.stringify({{ timestamp: new Date().toISOString(), server: "{clean_name}", event, ...meta }}));
+}}
+
+export async function {prefix}_status(params: {{ path?: string }}, transport: "stdio" | "http" = "stdio") {{
+  const safePath = assertWorkspaceBoundary(params.path || ".", transport, false);
+  logStderr("tool_read_status", {{ safePath }});
+  return {{ server: "{clean_name}", tool: "{prefix}_status", linkedServices: LINKED_SERVICES }};
+}}
+'''
+
+    # cli-ts
+    return f'''#!/usr/bin/env node
+/**
+ * {clean_name} — Agent-Native POSIX CLI (TypeScript / Node.js)
+ * Supports --json, --dry-run, --confirm, --timeout, NO_COLOR & Sanitized Subprocess Env.
+ */
+
+import {{ assertWorkspaceBoundary, buildSanitizedEnv, LINKED_SERVICES }} from "./contracts";
+
+export function runCli(argv: string[]): number {{
+  const asJson = argv.includes("--json");
+  const dryRun = argv.includes("--dry-run");
+  const confirm = argv.includes("--confirm");
+  const cmd = argv.find((a) => !a.startsWith("-")) || "health";
+
+  try {{
+    if (cmd === "health") {{
+      const payload = {{ cli: "{clean_name}", status: "healthy", envSanitized: Boolean(buildSanitizedEnv().CI), services: LINKED_SERVICES }};
+      process.stdout.write((asJson ? JSON.stringify(payload, null, 2) : `status: ${{payload.status}}`) + "\\n");
+      return 0;
+    }}
+    assertWorkspaceBoundary(".", "stdio", !dryRun);
+    if (!dryRun && !confirm) {{
+      process.stderr.write("[POLICY] Destructive or mutating action requires --confirm or --dry-run.\\n");
+      return 2;
+    }}
+    process.stdout.write(JSON.stringify({{ status: dryRun ? "dry_run" : "executed" }}) + "\\n");
+    return 0;
+  }} catch (err) {{
+    process.stderr.write(JSON.stringify({{ error: String(err) }}) + "\\n");
+    return 1;
+  }}
+}}
+'''
+
+
+def generate_single_scaffold(root: Path, kind: str, name: str, output_rel: str) -> Dict[str, Any]:
+    handshake = load_backend_handshake(root)
+    services = [s.get("name") for s in handshake.get("domain_services", [])[:6] if s.get("name")]
+    clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "-", name.strip())
+    out_path = (root / output_rel).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(render_template(kind, clean_name, services), encoding="utf-8")
+    return {
+        "status": "scaffold_created",
+        "kind": kind,
+        "name": clean_name,
+        "output_file": out_path.relative_to(root).as_posix(),
+        "handshake_services_linked": services
+    }
+
+
+def generate_hexagonal_suite(root: Path, lang: str, name: str, output_dir_rel: str) -> Dict[str, Any]:
+    """
+    Scaffolds a complete, cohesive Hexagonal Transport Suite:
+      1. Shared Security & Domain Contracts (`contracts.py` or `contracts.ts`)
+      2. Thin REST API Adapter (`api_router.py` or `api_router.ts`)
+      3. Hardened MCP Server (`mcp_server.py` or `mcp_server.ts`)
+      4. Agent-Native POSIX CLI (`cli_main.py` or `cli_main.ts`)
+    """
+    handshake = load_backend_handshake(root)
+    services = [s.get("name") for s in handshake.get("domain_services", [])[:6] if s.get("name")]
+    clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "-", name.strip())
+    target_dir = (root / output_dir_rel).resolve()
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    ext = "py" if lang == "python" else "ts"
+    file_map = {
+        f"contracts.{ext}": f"contracts-{lang}",
+        f"api_router.{ext}": f"api-{lang}",
+        f"mcp_server.{ext}": f"mcp-{lang}",
+        f"cli_main.{ext}": f"cli-{lang}",
+    }
+
+    created_files: List[str] = []
+    for fname, template_kind in file_map.items():
+        fpath = target_dir / fname
+        fpath.write_text(render_template(template_kind, clean_name, services), encoding="utf-8")
+        created_files.append(fpath.relative_to(root).as_posix())
+
+    if lang == "python":
+        init_file = target_dir / "__init__.py"
+        if not init_file.exists():
+            init_file.write_text('"""Hexagonal Transport Adapters Suite."""\n', encoding="utf-8")
+            created_files.append(init_file.relative_to(root).as_posix())
+
+    return {
+        "status": "hexagonal_suite_created",
+        "language": lang,
+        "suite_name": clean_name,
+        "output_directory": target_dir.relative_to(root).as_posix(),
+        "files_created": created_files,
+        "handshake_services_linked": services
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="API, MCP & CLI Architect — Hexagonal Transport Scaffolder & 21-Rule Security Auditor"
+    )
+    parser.add_argument("--root", type=str, default=".", help="Project root directory")
+    parser.add_argument("--audit", action="store_true", help="Run all 21 security & structural rules across API, MCP, and CLI")
+    parser.add_argument("--mode", choices=["full", "delta"], default="full", help="Audit mode: full or delta")
+    parser.add_argument("--audit-mcp", action="store_true", help="Run 8 MCP server & .mcp.json security checks")
+    parser.add_argument("--audit-api", action="store_true", help="Run 7 API controller, auth, SSRF, and RFC 9457 checks")
+    parser.add_argument("--audit-cli", action="store_true", help="Run 6 CLI shell-injection, env-leak, workspace, and --json checks")
+    parser.add_argument(
+        "--scaffold",
+        choices=["contracts-python", "api-python", "mcp-python", "cli-python", "contracts-ts", "api-ts", "mcp-ts", "cli-ts"],
+        help="Scaffold a single hardened transport module"
+    )
+    parser.add_argument(
+        "--scaffold-suite",
+        choices=["python", "ts"],
+        help="Scaffold a complete 4-file unified Hexagonal Suite (contracts + API + MCP + CLI)"
+    )
+    parser.add_argument("--name", type=str, default="sentinel-gateway", help="Service/suite name for scaffolding")
+    parser.add_argument("--output", type=str, help="Relative output file path for --scaffold")
+    parser.add_argument("--output-dir", type=str, default="src/interfaces", help="Relative directory for --scaffold-suite")
+    parser.add_argument("--status", action="store_true", help="Display current .agent/interface-ledger.json gate and Risk Score")
+    args = parser.parse_args()
+
+    root = Path(args.root).resolve()
+    if not root.exists():
+        print(json.dumps({"error": f"Root directory not found: {root}"}), file=sys.stderr)
+        return 1
+
+    if args.status:
+        ledger_path = root / ".agent" / "interface-ledger.json"
+        if not ledger_path.exists():
+            print(json.dumps({"interface_gate": "UNAUDITED", "detail": "Run --audit first."}, indent=2))
+            return 0
+        data = json.loads(ledger_path.read_text(encoding="utf-8"))
+        print(json.dumps({
+            "repository": data.get("repository"),
+            "interface_gate": data.get("interface_gate"),
+            "risk_assessment": data.get("risk_assessment"),
+            "audited_at": data.get("audited_at"),
+            "backend_handshake": data.get("backend_handshake"),
+            "surfaces_summary": data.get("surfaces_summary")
+        }, indent=2))
+        return 0
+
+    if args.scaffold_suite:
+        res = generate_hexagonal_suite(root, args.scaffold_suite, args.name, args.output_dir)
+        print(json.dumps(res, indent=2))
+        return 0
+
+    if args.scaffold:
+        if not args.output:
+            print(json.dumps({"error": "--scaffold requires --output <relative_file_path>"}), file=sys.stderr)
+            return 1
+        res = generate_single_scaffold(root, args.scaffold, args.name, args.output)
+        print(json.dumps(res, indent=2))
+        return 0
+
+    surface: Optional[str] = None
+    if args.audit_mcp:
+        surface = "mcp"
+    elif args.audit_api:
+        surface = "api"
+    elif args.audit_cli:
+        surface = "cli"
+
+    if args.audit or surface is not None:
+        payload, code = execute_interface_audit(root=root, mode=args.mode, only_surface=surface)
+        print(json.dumps(payload, indent=2))
+        return code
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

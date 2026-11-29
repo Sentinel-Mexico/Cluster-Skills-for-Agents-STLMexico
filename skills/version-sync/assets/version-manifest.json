@@ -1,9 +1,9 @@
 {
   "status": "discovered",
   "ground_truth_source": "package.json",
-  "target_version": "2.4.0",
-  "base_version": "2.2.0",
-  "updated_at": "2026-11-29T17:40:23Z",
+  "target_version": "2.5.0",
+  "base_version": "2.3.0",
+  "updated_at": "2026-11-29T17:47:27Z",
   "count": 2,
   "tracked_files": [
     "package.json",
@@ -16,7 +16,7 @@
         "json_version"
       ],
       "detected_versions": [
-        "2.4.0"
+        "2.5.0"
       ],
       "in_sync": true
     },
@@ -26,7 +26,7 @@
         "dedicated_plaintext"
       ],
       "detected_versions": [
-        "2.4.0"
+        "2.5.0"
       ],
       "in_sync": true
     }

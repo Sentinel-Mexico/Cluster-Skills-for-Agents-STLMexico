@@ -5,6 +5,19 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.5.0] - 2026-11-29
+
+### Agregado
+- **Nueva skill `api-mcp-cli-architect` (`v1.0.0`)**: Arquitecto hexagonal determinista de transportes, scaffolder seguro (`--scaffold-suite` / `--scaffold` en Python y TypeScript) y auditor de protocolo de 21 reglas con *Risk Score* (`0–100`) en `.agent/interface-ledger.json` y *handshake* con `.agent/backend-ledger.json`:
+  - **7 reglas API (`API_*`)**: Guardias de autenticación en mutaciones, filtrado anti-SSRF/metadata (`169.254.169.254`), validación de esquema, bloqueo de CORS comodín con credenciales, sobres de error RFC 9457 (`application/problem+json`), controladores delgados y límites de tasa/payload.
+  - **8 reglas MCP (`MCP_*`)**: Pureza JSON-RPC 2.0 en `stdio` (`stderr` exclusivo), firewall anti-AutoMalTool y contrabando Unicode/RTL, bloqueo de *Tool Shadowing* (`AML.T0086`), protección de `.mcp.json` (`CVE-2025-6514`, paquetes sin versión fija, secretos literales), aislamiento HTTP y limpieza de efectos secundarios.
+  - **6 reglas CLI (`CLI_*`)**: Prohibición de `shell=True`, sanitización de entorno en subprocesos (`build_sanitized_env`), confinamiento al workspace y plano de control, `--dry-run`/`--confirm`, `--timeout` y salida `--json` pura en `stdout`.
+  - Documentación bilingüe (`README.md`, `README.es.md`), referencia técnica (`references/REFERENCE.md`), verificador de actualizaciones (`scripts/check_update.py`) y symlinks locales instalados.
+
+### Cambiado
+- **Catálogo del cluster (`14` → `15` skills activas)**: Registrada `api-mcp-cli-architect` en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`, incluyendo `api-mcp-cli` en los diagramas Mermaid de arquitectura.
+- **Versión del cluster (`2.4.0` → `2.5.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz manteniendo sin cambios las versiones individuales de las skills.
+
 ## [2.4.0] - 2026-11-29
 
 ### Agregado
@@ -17,6 +30,15 @@ y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/
 ### Cambiado
 - **Catálogo del cluster (`13` → `14` skills activas)**: Registrada `spec-lock-governor` en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`, incluyendo el nodo `SpecLock` en los diagramas Mermaid de arquitectura.
 - **Versión del cluster (`2.3.0` → `2.4.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz manteniendo sin cambios las versiones individuales de las skills.
+
+## [2.3.0] - 2026-11-29
+
+### Añadido
+- Integración de la skill oficial `backend-core-governor` (`v1.0.0`) en `skills/backend-core-governor/` (`backend_engine.py`, `check_update.py`, `REFERENCE.md` y documentación bilingüe `README.md`/`README.es.md`) para auditar paridad 100% contra `.env.example` (`--audit-env`, `--sync-env-example`), bloquear secretos en prefijos públicos de cliente, purgar mocks temporales de vibecoding (`--audit-mocks`), validar migraciones/DDL y resiliencia HTTP por AST Python (`--audit-data`), y exportar `.agent/backend-ledger.json` para handshake con constructores API, MCP y CLI.
+
+### Cambiado
+- Actualización del catálogo maestro en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md` de `12` a `13` skills activas, incorporando `backend-core` dentro del nodo de Domain Skills en el diagrama Mermaid.
+- Bump SemVer `minor` de `2.2.0` a `2.3.0` en `package.json`, `version.txt`, `catalog.json` (`cluster.version`) y badges principales de `README.md` / `README.es.md`.
 
 ## [2.3.0] - 2026-11-29
 

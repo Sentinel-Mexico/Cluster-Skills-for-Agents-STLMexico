@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "language": "es"
   },
   "categories": [
@@ -227,6 +227,18 @@
       "description": "Gobernador determinista de congelamiento de contratos, invariantes AST y escudo del plano de control (.agent/spec-locks.json) para evitar regresiones y amnesia de sesión durante vibecoding: bloqueos interface/strict, firmas de funciones/rutas HTTP/flags CLI, aserciones regex y verificación --pre-flight / --verify.",
       "authors": ["Sentinel Mexico"],
       "tags": ["spec-lock", "contracts", "anti-regression", "ast", "control-plane", "governance"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "api-mcp-cli-architect",
+      "name": "API, MCP & CLI Architect",
+      "version": "1.0.0",
+      "category": "arquitectura",
+      "status": "active",
+      "path": "skills/api-mcp-cli-architect",
+      "description": "Arquitecto hexagonal determinista de transportes, scaffolder seguro (--scaffold-suite / --scaffold) y auditor de 21 reglas con Risk Score (0-100) para APIs HTTP/REST, servidores MCP y CLIs POSIX nativas de agentes, en handshake con .agent/backend-ledger.json y salida en .agent/interface-ledger.json.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["api", "mcp", "cli", "hexagonal-architecture", "rfc-9457", "protocol-security", "scaffolding"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]
