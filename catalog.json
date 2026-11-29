@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "language": "es"
   },
   "categories": [
@@ -215,6 +215,18 @@
       "description": "Gobernador determinista del núcleo backend, capa de datos/ORM/migraciones, paridad 100% de variables de entorno contra .env.example, frontera cliente/servidor, purga de mocks de vibecoding y resiliencia de servicios, exportando .agent/backend-ledger.json para handshake con constructores API, MCP y CLI.",
       "authors": ["Sentinel Mexico"],
       "tags": ["backend", "env-parity", "data-layer", "orm", "migrations", "anti-mock", "resilience"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "spec-lock-governor",
+      "name": "Spec Lock Governor",
+      "version": "1.0.0",
+      "category": "gobernanza",
+      "status": "active",
+      "path": "skills/spec-lock-governor",
+      "description": "Gobernador determinista de congelamiento de contratos, invariantes AST y escudo del plano de control (.agent/spec-locks.json) para evitar regresiones y amnesia de sesión durante vibecoding: bloqueos interface/strict, firmas de funciones/rutas HTTP/flags CLI, aserciones regex y verificación --pre-flight / --verify.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["spec-lock", "contracts", "anti-regression", "ast", "control-plane", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

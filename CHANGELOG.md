@@ -5,6 +5,19 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.4.0] - 2026-11-29
+
+### Agregado
+- **Nueva skill `spec-lock-governor` (`v1.0.0`)**: Gobernanza determinista de congelamiento de contratos e invariantes anti-regresión en sesiones de vibecoding:
+  - Extracción AST/léxica de contratos públicos en modo `--mode interface` (exportaciones, firmas, rutas HTTP y flags CLI) y bloqueo byte-a-byte SHA-256 en `--mode strict`.
+  - Invariantes semánticos personalizados (`--must-contain` / `--must-not-contain`) e historial persistente en `.agent/spec-locks.json`.
+  - Escudo automático del plano de control (`--shield-control-plane`) para `CLAUDE.md`, `AGENTS.md`, `catalog.schema.json` y `scripts/validate-skills.sh`.
+  - Documentación bilingüe (`README.md`, `README.es.md`), referencia técnica (`references/REFERENCE.md`), verificador de actualizaciones (`scripts/check_update.py`) e instalación mediante enlaces simbólicos locales.
+
+### Cambiado
+- **Catálogo del cluster (`13` → `14` skills activas)**: Registrada `spec-lock-governor` en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`, incluyendo el nodo `SpecLock` en los diagramas Mermaid de arquitectura.
+- **Versión del cluster (`2.3.0` → `2.4.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz manteniendo sin cambios las versiones individuales de las skills.
+
 ## [2.3.0] - 2026-11-29
 
 ### Añadido

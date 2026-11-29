@@ -1,6 +1,6 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-2.3.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.4.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -27,7 +27,7 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 - **Registro Estructurado:** Todas las skills y categorías se validan automáticamente contra [`catalog.schema.json`](catalog.schema.json) en [`catalog.json`](catalog.json).
 - **Compuerta de Auto-Actualización:** Las skills de gobernanza incorporan `check_update.py` con caché local de 24 horas y fallback silencioso sin conexión.
 - **Despliegue Multiplataforma:** [`scripts/install-skill.sh`](scripts/install-skill.sh) instala por enlace simbólico o copia en más de 40 destinos con deduplicación en `.agents/skills/`.
-- **Catálogo de Skills Activas (13 Skills Canónicas):**
+- **Catálogo de Skills Activas (14 Skills Canónicas):**
 
 | Skill | Categoría | Versión | Propósito |
 | :--- | :--- | :--- | :--- |
@@ -40,6 +40,7 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 | [`sec-perf-governor`](skills/sec-perf-governor/README.es.md) ([SKILL](skills/sec-perf-governor/SKILL.md)) | `seguridad` | `1.0.0` | Auditor determinista de seguridad y rendimiento con cobertura aditiva (`.agent/sec-perf-ledger.json`), veredictos tri-estado, invariante UX y compuerta humana. |
 | [`semver-governor`](skills/semver-governor/README.es.md) ([SKILL](skills/semver-governor/SKILL.md)) | `gobernanza` | `2.0.0` | Motor políglota SemVer 2.0.0 con análisis de impacto en `git diff`, graduación `>= 1.0.0`, ledger anti-inflación y rollback. |
 | [`seo-aeo-geo-content-architect`](skills/seo-aeo-geo-content-architect/README.es.md) ([SKILL](skills/seo-aeo-geo-content-architect/SKILL.md)) | `contenido` | `1.0.0` | Arquitecto SEO, AEO y GEO con auditoría de chunking RAG, reglas GEO-bench, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
+| [`spec-lock-governor`](skills/spec-lock-governor/README.es.md) ([SKILL](skills/spec-lock-governor/SKILL.md)) | `gobernanza` | `1.0.0` | Congelamiento de contratos AST/políglotas, aserciones regex y escudo del plano de control (`.agent/spec-locks.json`) anti-regresiones. |
 | [`theme-style-governor`](skills/theme-style-governor/README.es.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.0.0` | Gobernador universal de arquitectura visual (`styles/` o `themes/`), paridad `light`/`dark` adaptable al SO, contraste WCAG AA y blindaje 100% responsivo. |
 | [`token-economy-governor`](skills/token-economy-governor/README.es.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.0.0` | Gobernador bidireccional de tokens con mapa topológico DSM incremental, bóveda de recuperación y perfiles sintácticos de salida. |
 | [`version-sync`](skills/version-sync/README.es.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.0.0` | Sincronizador universal de versiones y auditor de *drift* conectado a `.agent/semver-ledger.json` protegiendo históricos y lockfiles. |
@@ -52,7 +53,8 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 ```mermaid
 flowchart TD
     Agent["Agente de IA (Antigravity / Claude Code / Cursor)"] --> TokenGov["token-economy-governor (Topología DSM y Bóveda)"]
-    TokenGov --> Domain["Skills de Dominio (artisan-web-design / backend-core / seo-aeo-geo / i18n)"]
+    TokenGov --> SpecLock["spec-lock-governor (Congelamiento de Contratos y Anti-Regresión)"]
+    SpecLock --> Domain["Skills de Dominio (artisan-web-design / backend-core / seo-aeo-geo / i18n)"]
     Domain --> Verify["vibe-verify-governor (Compuerta Runtime y Circuit Breaker)"]
     Domain --> SecPerf["sec-perf-governor (Auditoría Aditiva Seguridad y Rendimiento)"]
     Verify --> Semver["semver-governor (.agent/semver-ledger.json)"]
@@ -87,6 +89,7 @@ Cluster-Skills-for-Agents-STLMexico/
 │   ├── sec-perf-governor/
 │   ├── semver-governor/
 │   ├── seo-aeo-geo-content-architect/
+│   ├── spec-lock-governor/
 │   ├── theme-style-governor/
 │   ├── token-economy-governor/
 │   ├── version-sync/
