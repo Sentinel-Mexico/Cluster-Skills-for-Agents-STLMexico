@@ -5,6 +5,16 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.1.0] - 2026-11-29
+
+### Añadido
+- Integración de la skill canónica universal `theme-style-governor` (`v2.0.0`) en `skills/theme-style-governor/` (`assets/themes-presets.json` exclusivo `light`/`dark` con auto-detección del sistema operativo `system`, 7 subcarpetas dentro de `/styles/` o `/themes/`, blindaje `layouts/responsive.css`, escáneres `--scan-hardcoded` y `--scan-responsive`, auditor `--audit` con paridad 100% + WCAG AA y compilador `--compile`).
+- Integración de la skill canónica universal `project-architect-governor` (`v2.0.0`, sucesora de `project-init`) en `skills/project-architect-governor/` (`assets/repo-templates.json` con 6 plantillas de proyecto y 5 overlays de dispositivos `phone`/`tablet`/`desktop`/`tv`/`watch`, motor `architect_engine.py` con `--inspect`, `--grill-tree`, `--scaffold`, `--doctor` y handshake automático con `i18n-governor` y `theme-style-governor`).
+
+### Cambiado
+- Actualización del catálogo maestro en `catalog.json`, `skills/README.md`, `README.md` y `README.es.md` de `8` a `10` skills activas.
+- Bump SemVer de `2.0.0` a `2.1.0` en `package.json`, `version.txt`, `catalog.json` (`cluster.version`) y badges de `README.md` / `README.es.md`.
+
 ## [2.0.0] - 2026-11-29
 
 ### Añadido

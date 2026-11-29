@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "language": "es"
   },
   "categories": [
@@ -155,6 +155,30 @@
       "description": "Gobernador universal de internacionalización (v2.0.0): selección de idioma maestro y catálogo de 51 idiomas, estandarización estricta en /locale/, escáner zero-hardcoding de código fuente, detección de copias sin traducir, validación de placeholders y paridad del 100%.",
       "authors": ["Sentinel Mexico"],
       "tags": ["i18n", "localization", "51-languages", "locale", "zero-hardcoding", "parity"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "theme-style-governor",
+      "name": "Universal Theme, Style & Responsive Governor",
+      "version": "2.0.0",
+      "category": "diseno",
+      "status": "active",
+      "path": "skills/theme-style-governor",
+      "description": "Gobernador universal de arquitectura visual, tokens W3C, temas light/dark con detección automática del SO (system por defecto) y blindaje 100% responsivo (layouts/responsive.css, --scan-responsive, --scan-hardcoded, contraste WCAG AA y compilador --compile).",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["design-tokens", "light-dark", "os-theme", "responsive", "wcag", "css-layers"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "project-architect-governor",
+      "name": "Universal Project Architect & Grill-Me Governor",
+      "version": "2.0.0",
+      "category": "arquitectura",
+      "status": "active",
+      "path": "skills/project-architect-governor",
+      "description": "Arquitecto universal multi-dispositivo, generador de plantillas de repositorio y entrevistador Grill-Me por fronteras (v2.0.0, sucesor de project-init). Soporta modos new/adaptation/integration, 6 tipos de proyecto, 5 factores de forma (phone, tablet, desktop, tv, watch) y acoplamiento automático con i18n-governor y theme-style-governor.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["architecture", "scaffolding", "grill-me", "multi-device", "templates", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

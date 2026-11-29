@@ -1,6 +1,6 @@
 # Sentinel México · Cluster Oficial de Skills para Agentes
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -27,16 +27,18 @@ Cada skill está inventariada en [`catalog.json`](catalog.json), validada median
 - **Registro Estructurado:** Todas las skills y categorías se validan automáticamente contra [`catalog.schema.json`](catalog.schema.json) en [`catalog.json`](catalog.json).
 - **Compuerta de Auto-Actualización:** Las skills de gobernanza incorporan `check_update.py` con caché local de 24 horas y fallback silencioso sin conexión.
 - **Despliegue Multiplataforma:** [`scripts/install-skill.sh`](scripts/install-skill.sh) instala por enlace simbólico o copia en más de 40 destinos con deduplicación en `.agents/skills/`.
-- **Catálogo de Skills Activas (8 Skills Canónicas):**
+- **Catálogo de Skills Activas (10 Skills Canónicas):**
 
 | Skill | Categoría | Versión | Propósito |
 | :--- | :--- | :--- | :--- |
 | [`artisan-web-design`](skills/artisan-web-design/SKILL.md) | `diseno` | `1.0.0` | Diseño web anti-AI-slop, 18 arquetipos curados, APIs web modernas OKLCH, cortafuegos de 19 señales y motor `--lint`. |
 | [`git-push-governor`](skills/git-push-governor/SKILL.md) | `gobernanza` | `2.0.0` | Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales conectado con `.agent/semver-ledger.json`. |
 | [`i18n-governor`](skills/i18n-governor/SKILL.md) | `localizacion` | `2.0.0` | Gobernador universal i18n con catálogo de 51 idiomas, normalización a `/locale/`, `--scan-hardcoded` y paridad del 100%. |
+| [`project-architect-governor`](skills/project-architect-governor/SKILL.md) | `arquitectura` | `2.0.0` | Arquitecto multi-dispositivo y entrevistador `grill-me` por fronteras (`new`/`adaptation`/`integration`, 6 plantillas, 5 dispositivos y acoplamiento automático con `i18n-governor` y `theme-style-governor`). |
 | [`readme-generator`](skills/readme-generator/SKILL.md) | `documentacion` | `2.0.0` | Generador políglota de README (ES/EN/Bilingüe) con badges `for-the-badge`, cadencia de 5 cambios, bloques personalizados y `--verify`. |
 | [`semver-governor`](skills/semver-governor/SKILL.md) | `gobernanza` | `2.0.0` | Motor políglota SemVer 2.0.0 con análisis de impacto en `git diff`, graduación `>= 1.0.0`, ledger anti-inflación y rollback. |
 | [`seo-aeo-geo-content-architect`](skills/seo-aeo-geo-content-architect/SKILL.md) | `contenido` | `1.0.0` | Arquitecto SEO, AEO y GEO con auditoría de chunking RAG, reglas GEO-bench, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
+| [`theme-style-governor`](skills/theme-style-governor/SKILL.md) | `diseno` | `2.0.0` | Gobernador universal de arquitectura visual (`styles/` o `themes/`), paridad `light`/`dark` adaptable al SO, contraste WCAG AA y blindaje 100% responsivo. |
 | [`token-economy-governor`](skills/token-economy-governor/SKILL.md) | `gobernanza` | `1.0.0` | Gobernador bidireccional de tokens con mapa topológico DSM incremental, bóveda de recuperación y perfiles sintácticos de salida. |
 | [`version-sync`](skills/version-sync/SKILL.md) | `automatizacion` | `2.0.0` | Sincronizador universal de versiones y auditor de *drift* conectado a `.agent/semver-ledger.json` protegiendo históricos y lockfiles. |
 
@@ -73,9 +75,11 @@ Cluster-Skills-for-Agents-STLMexico/
 │   ├── artisan-web-design/
 │   ├── git-push-governor/
 │   ├── i18n-governor/
+│   ├── project-architect-governor/
 │   ├── readme-generator/
 │   ├── semver-governor/
 │   ├── seo-aeo-geo-content-architect/
+│   ├── theme-style-governor/
 │   ├── token-economy-governor/
 │   ├── version-sync/
 │   └── README.md
