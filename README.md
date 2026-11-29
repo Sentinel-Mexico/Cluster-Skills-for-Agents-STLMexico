@@ -1,6 +1,6 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.10.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.11.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -46,7 +46,7 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 | [`theme-style-governor`](skills/theme-style-governor/README.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.0.0` | Universal visual architecture (`styles/` or `themes/`), OS-adaptive `light`/`dark` parity, WCAG AA contrast, zero-hardcoding scanner, and 100% responsive shield. |
 | [`token-economy-governor`](skills/token-economy-governor/README.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.2.0` | Bidirectional token governor for incremental DSM topology maps, Session CodeLedger, `.agent/auto-scripts/` delegation, cryptographic `--handoff`/`--resume`, and unslop `--turn-summary`. |
 | [`version-sync`](skills/version-sync/README.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.0.0` | Universal version synchronizer and drift auditor reading `.agent/semver-ledger.json` while shielding historical changelogs and lockfiles. |
-| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.0.0` | Deterministic runtime verification gate, anti-slop/secret firewall (`--audit-slop`), blast-radius compilation, timeout-guarded tests, and circuit-breaker rollback. |
+| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.1.0` | Runtime verification gate, anti-slop firewall (`--audit-slop`), McCabe CC & CRAP < 10 / DRY clean-code gate (`--audit-clean`), blast-radius compilation, and circuit-breaker rollback. |
 
 ---
 

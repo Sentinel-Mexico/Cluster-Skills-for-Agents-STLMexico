@@ -1,11 +1,11 @@
 ---
 name: vibe-verify-governor
-description: Deterministic runtime verification gate, anti-hallucination code firewall, and circuit-breaker rollback governor for vibecoding workflows. Validates AST syntax, typechecks, blast-radius dependents, truncation placeholders, and timeout-guarded test suites while preventing bug-fix death spirals via .agent/verify-ledger.json before semver-governor or git-push-governor.
+description: Deterministic runtime verification gate, anti-hallucination code firewall, circuit-breaker rollback governor, cyclomatic complexity & CRAP < 10 clean-code auditing (code-refactoring-refactor-clean / ub-mode), DRY duplication detection, and contract-preserving refactoring gates for vibecoding workflows. Validates AST syntax, typechecks, blast-radius dependents, truncation placeholders, and timeout-guarded test suites while preventing bug-fix death spirals via .agent/verify-ledger.json before semver-governor or git-push-governor.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/vibe-verify-governor"
   category: calidad
@@ -75,6 +75,18 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify -
 
 ---
 
+## Stage 2.5: Clean Code, Cyclomatic Complexity & CRAP < 10 Refactoring Gate (`--audit-clean`)
+
+1. **3-Phase Clean Engineering Discipline (`Make it Work -> Make it Right -> Verify Contract`):**
+   - **Phase 1 (Make it Work & Lock):** Achieve functional correctness, freeze public signatures via `spec-lock-governor --lock --mode interface`, and capture `verify_engine.py --snapshot`.
+   - **Phase 2 (Make it Right — Surgical Refactor):** Run `verify_engine.py --root . --audit-clean` to locate technical-debt hotspots without reading full files:
+     - **McCabe Cyclomatic Complexity (`CC <= 10`):** Decompose functions exceeding `CC > 10` into focused pure helpers.
+     - **CRAP Score (`CRAP < 10`):** $\mathrm{CRAP}(m) = CC(m)^2 \times (1 - \mathrm{cov}(m))^3 + CC(m)$. Functions with $\mathrm{CRAP} \ge 30$ (or `CC > 10` lacking unit tests) require helper extraction or unit test coverage.
+     - **Structural Hygiene & DRY:** Flags functions `> 65` lines, nesting depth `> 4`, parameter arity `> 6`, unreachable code after `return`/`raise` (`DEAD_UNREACHABLE_CODE`), and 8-line duplicated blocks (`DRY_DUPLICATE_CODE_BLOCK`).
+   - **Phase 3 (Closed-Loop Verification):** Re-run `verify_engine.py --root . --verify --audit-clean` and `spec_lock_engine.py --root . --verify` to prove complexity dropped while 100% of public contracts and tests pass.
+
+---
+
 ## Stage 3: Circuit Breaker & Failure Recovery Protocol
 
 Inspect the JSON output from `verify_engine.py`:
@@ -110,7 +122,9 @@ The circuit breaker trips automatically when the same `error_fingerprint` fails 
 | `verify_engine.py --root . --status` | Inspect current circuit state, last verdict, and active snapshot |
 | `verify_engine.py --root . --snapshot "<label>"` | Create a non-destructive Git shadow checkpoint before edits |
 | `verify_engine.py --root . --audit-slop` | Run only the anti-truncation, conflict, debugger, and secret firewall |
+| `verify_engine.py --root . --audit-clean` | Run McCabe CC, CRAP < 10, dead-code, nesting, and DRY duplication audit |
 | `verify_engine.py --root . --verify` | Run full static + polyglot compilation gate on modified & blast-radius files |
+| `verify_engine.py --root . --verify --audit-clean` | Run full verification gate together with clean-code complexity & DRY report |
 | `verify_engine.py --root . --verify --test-cmd "<cmd>"` | Run full gate + timeout-guarded test runner with recovery-vault digest |
 | `verify_engine.py --root . --rollback` | Restore working tree to last snapshot and close circuit breaker |
 | `verify_engine.py --root . --reset-circuit --reason "<msg>"` | Manually close an `OPEN` circuit after documenting root cause |

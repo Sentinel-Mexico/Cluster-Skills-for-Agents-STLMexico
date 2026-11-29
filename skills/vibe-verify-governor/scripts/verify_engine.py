@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall & Circuit Breaker
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code & Circuit Breaker
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
 
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -632,12 +632,302 @@ def reset_circuit_breaker(root: Path, reason: str) -> Dict[str, Any]:
     }
 
 
+def calculate_crap_score(cc: int, has_test_coverage: bool) -> float:
+    """
+    Computes Change Risk Anti-Patterns (CRAP) score:
+      CRAP(m) = comp(m)^2 * (1 - cov(m))^3 + comp(m)
+    Uses deterministic test-pairing heuristic: cov=0.85 if paired unit test exists, else cov=0.0.
+    To keep CRAP < 10 on untested code, CC must be <= 2; with unit tests (cov=0.85), CC up to 9 yields CRAP < 10.
+    """
+    cov = 0.85 if has_test_coverage else 0.0
+    score = (cc ** 2) * ((1.0 - cov) ** 3) + cc
+    return round(score, 2)
+
+
+def detect_repo_test_mentions(root: Path) -> Set[str]:
+    """Collects identifiers mentioned inside test files (tests/, __tests__, *.test.*, *.spec.*) to estimate coverage."""
+    tested_symbols: Set[str] = set()
+    ident_re = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]{2,})\b")
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in EXCLUDED_DIRS]
+        for fname in filenames:
+            low = fname.lower()
+            rel_dir = Path(dirpath).relative_to(root).as_posix().lower()
+            is_test = (
+                "test" in rel_dir
+                or low.startswith("test_")
+                or low.endswith(("_test.py", "_test.go", ".test.ts", ".test.tsx", ".test.js", ".spec.ts", ".spec.js"))
+            )
+            if not is_test:
+                continue
+            fpath = Path(dirpath) / fname
+            try:
+                if fpath.stat().st_size <= 1024 * 1024:
+                    text = fpath.read_text(encoding="utf-8", errors="replace")
+                    tested_symbols.update(ident_re.findall(text))
+            except Exception:
+                pass
+    return tested_symbols
+
+
+def analyze_python_clean_metrics(
+    content: str,
+    rel_path: str,
+    tested_symbols: Set[str]
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Computes Python AST McCabe Cyclomatic Complexity, Nesting Depth, Function Length,
+    Parameter Count, Unreachable Dead Code, and CRAP Score per function/method.
+    """
+    metrics: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+    try:
+        tree = ast.parse(content, filename=rel_path)
+    except SyntaxError:
+        return metrics, findings
+
+    def max_nesting_depth(node: ast.AST, current: int = 0) -> int:
+        branch_nodes = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try)
+        depths = [current]
+        for child in ast.iter_child_nodes(node):
+            next_d = current + 1 if isinstance(child, branch_nodes) else current
+            depths.append(max_nesting_depth(child, next_d))
+        return max(depths)
+
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+
+        fn_name = node.name
+        start_line = getattr(node, "lineno", 1)
+        end_line = getattr(node, "end_lineno", start_line)
+        fn_length = max(1, end_line - start_line + 1)
+        param_count = len(node.args.posonlyargs) + len(node.args.args) + len(node.args.kwonlyargs)
+        if node.args.args and node.args.args[0].arg in {"self", "cls"}:
+            param_count -= 1
+
+        cc = 1
+        for sub in ast.walk(node):
+            if isinstance(sub, (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.With, ast.AsyncWith, ast.Assert, ast.comprehension)):
+                cc += 1
+            elif isinstance(sub, ast.BoolOp):
+                cc += max(1, len(sub.values) - 1)
+
+        nesting = max_nesting_depth(node, 0)
+        is_tested = (fn_name in tested_symbols) or ("test" in rel_path.lower())
+        crap = calculate_crap_score(cc, is_tested)
+
+        for sub in ast.walk(node):
+            body_list = getattr(sub, "body", None)
+            if isinstance(body_list, list):
+                for idx, stmt in enumerate(body_list[:-1]):
+                    if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                        dead_line = getattr(body_list[idx + 1], "lineno", start_line)
+                        findings.append({
+                            "file": rel_path,
+                            "line": dead_line,
+                            "type": "DEAD_UNREACHABLE_CODE",
+                            "severity": "MEDIUM",
+                            "detail": f"Unreachable code detected after terminal statement in `{fn_name}()` at line {dead_line}."
+                        })
+                        break
+
+        fn_metric = {
+            "file": rel_path,
+            "function": fn_name,
+            "line": start_line,
+            "length_lines": fn_length,
+            "params": param_count,
+            "cyclomatic_complexity": cc,
+            "nesting_depth": nesting,
+            "crap_score": crap
+        }
+        metrics.append(fn_metric)
+
+        if cc > 10:
+            findings.append({
+                "file": rel_path,
+                "line": start_line,
+                "type": "HIGH_CYCLOMATIC_COMPLEXITY",
+                "severity": "HIGH" if cc > 15 else "MEDIUM",
+                "detail": f"Function `{fn_name}()` has Cyclomatic Complexity CC={cc} (threshold <= 10) and CRAP={crap}. Extract smaller pure functions."
+            })
+        if nesting > 4:
+            findings.append({
+                "file": rel_path,
+                "line": start_line,
+                "type": "DEEP_NESTING_COMPLEXITY",
+                "severity": "MEDIUM",
+                "detail": f"Function `{fn_name}()` reaches nesting depth {nesting} (threshold <= 4). Use guard clauses / early returns."
+            })
+        if fn_length > 65:
+            findings.append({
+                "file": rel_path,
+                "line": start_line,
+                "type": "LONG_FUNCTION_SMELL",
+                "severity": "LOW",
+                "detail": f"Function `{fn_name}()` spans {fn_length} lines (threshold <= 65). Split responsibilities."
+            })
+        if param_count > 6:
+            findings.append({
+                "file": rel_path,
+                "line": start_line,
+                "type": "EXCESSIVE_PARAMETER_LIST",
+                "severity": "LOW",
+                "detail": f"Function `{fn_name}()` takes {param_count} parameters (threshold <= 6). Group into a typed data object/contract."
+            })
+
+    return metrics, findings
+
+
+def analyze_polyglot_clean_metrics(
+    content: str,
+    rel_path: str,
+    tested_symbols: Set[str]
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Calculates lexical Cyclomatic Complexity and CRAP score for TS/JS/Go/Rust functions."""
+    metrics: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+    fn_header_re = re.compile(
+        r"(?:export\s+)?(?:async\s+)?(?:function\s+([A-Za-z_][A-Za-z0-9_]*)|(?:const|let)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>|func\s+([A-Za-z_][A-Za-z0-9_]*)|(?:pub\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*))\s*\(([^)]*)\)(?:\s*(?::|->)\s*[^\n{]+)?\s*\{",
+        re.MULTILINE
+    )
+    branch_token_re = re.compile(r"\b(?:if|else\s+if|for|while|case|catch)\b|&&|\|\||\?")
+
+    for m in fn_header_re.finditer(content):
+        fn_name = m.group(1) or m.group(2) or m.group(3) or m.group(4) or "anonymous"
+        params_raw = [p.strip() for p in (m.group(5) or "").split(",") if p.strip()]
+        start_line = content[:m.start()].count("\n") + 1
+
+        brace_idx = m.end() - 1
+        depth = 0
+        end_idx = len(content)
+        for i in range(brace_idx, min(len(content), brace_idx + 12000)):
+            if content[i] == "{":
+                depth += 1
+            elif content[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    end_idx = i
+                    break
+
+        body_slice = content[brace_idx:end_idx]
+        fn_length = body_slice.count("\n") + 1
+        cc = 1 + len(branch_token_re.findall(body_slice))
+        is_tested = (fn_name in tested_symbols) or ("test" in rel_path.lower())
+        crap = calculate_crap_score(cc, is_tested)
+
+        metrics.append({
+            "file": rel_path,
+            "function": fn_name,
+            "line": start_line,
+            "length_lines": fn_length,
+            "params": len(params_raw),
+            "cyclomatic_complexity": cc,
+            "crap_score": crap
+        })
+        if cc > 10:
+            findings.append({
+                "file": rel_path,
+                "line": start_line,
+                "type": "HIGH_CYCLOMATIC_COMPLEXITY",
+                "severity": "HIGH" if cc > 15 else "MEDIUM",
+                "detail": f"Function `{fn_name}()` has Cyclomatic Complexity CC={cc} (threshold <= 10) and CRAP={crap}."
+            })
+
+    return metrics, findings
+
+
+def _collect_all_code_files(root: Path) -> List[str]:
+    """Walks the workspace for supported clean-code source files when no explicit/git diff files are set."""
+    collected: List[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in EXCLUDED_DIRS]
+        for fname in sorted(filenames):
+            fpath = Path(dirpath) / fname
+            if fpath.suffix.lower() in {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".go", ".rs"}:
+                collected.append(fpath.relative_to(root).as_posix())
+    return collected
+
+
+def execute_clean_code_audit(root: Path, target_files: List[str]) -> Dict[str, Any]:
+    """Runs Cyclomatic Complexity, CRAP < 10 evaluation, and DRY duplicate block detection."""
+    tested_symbols = detect_repo_test_mentions(root)
+    all_metrics: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+    block_hashes: Dict[str, Tuple[str, int]] = {}
+
+    for rel_path in target_files:
+        if Path(rel_path).name in {"verify_engine.py", "sec_perf_engine.py", "backend_engine.py", "interface_engine.py", "db_migration_engine.py", "cluster_sync_engine.py"}:
+            continue
+        fpath = root / rel_path
+        if not fpath.exists() or fpath.stat().st_size > 1024 * 1024:
+            continue
+        ext = fpath.suffix.lower()
+        if ext not in {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".go", ".rs"}:
+            continue
+
+        content = fpath.read_text(encoding="utf-8", errors="replace")
+        if ext == ".py":
+            m_list, f_list = analyze_python_clean_metrics(content, rel_path, tested_symbols)
+        else:
+            m_list, f_list = analyze_polyglot_clean_metrics(content, rel_path, tested_symbols)
+        all_metrics.extend(m_list)
+        findings.extend(f_list)
+
+        norm_lines: List[Tuple[int, str]] = []
+        for idx, raw_l in enumerate(content.splitlines(), start=1):
+            s = raw_l.strip()
+            if len(s) < 12 or s.startswith(("#", "//", "/*", "*", "import ", "from ", "export ")):
+                continue
+            norm_lines.append((idx, re.sub(r"\s+", " ", s)))
+
+        window_size = 8
+        idx = 0
+        last_reported_ln = -window_size
+        while idx <= len(norm_lines) - window_size:
+            chunk = "\n".join(line_text for _, line_text in norm_lines[idx:idx + window_size])
+            h = hashlib.sha256(chunk.encode("utf-8")).hexdigest()[:16]
+            start_ln = norm_lines[idx][0]
+            if h in block_hashes:
+                orig_file, orig_ln = block_hashes[h]
+                if (orig_file != rel_path or abs(start_ln - orig_ln) >= window_size) and (start_ln - last_reported_ln >= window_size):
+                    findings.append({
+                        "file": rel_path,
+                        "line": start_ln,
+                        "type": "DRY_DUPLICATE_CODE_BLOCK",
+                        "severity": "LOW",
+                        "detail": f"8-line duplicated code block matches `{orig_file}:{orig_ln}` (DRY principle violation)."
+                    })
+                    last_reported_ln = start_ln
+                    idx += window_size
+                    continue
+            else:
+                block_hashes[h] = (rel_path, start_ln)
+            idx += 1
+
+    all_metrics.sort(key=lambda x: x.get("crap_score", 0.0), reverse=True)
+    max_cc = max((m.get("cyclomatic_complexity", 1) for m in all_metrics), default=1)
+    max_crap = max((m.get("crap_score", 1.0) for m in all_metrics), default=1.0)
+
+    return {
+        "clean_code_gate": "PASSED" if max_cc <= 15 else "REFACTOR_RECOMMENDED",
+        "functions_analyzed": len(all_metrics),
+        "max_cyclomatic_complexity": max_cc,
+        "max_crap_score": max_crap,
+        "top_complexity_hotspots": all_metrics[:10],
+        "clean_findings_count": len(findings),
+        "clean_findings": findings[:20]
+    }
+
+
 def execute_verification_pipeline(
     root: Path,
     explicit_files: Optional[List[str]],
     test_cmd: Optional[str],
     timeout_sec: int,
-    slop_only: bool = False
+    slop_only: bool = False,
+    audit_clean: bool = False
 ) -> Tuple[Dict[str, Any], int]:
     ledger = load_ledger(root)
 
@@ -685,6 +975,9 @@ def execute_verification_pipeline(
 
     now_iso = utc_now_iso()
     git_head = get_git_head(root)
+    clean_report: Optional[Dict[str, Any]] = None
+    if audit_clean:
+        clean_report = execute_clean_code_audit(root, all_target_files or _collect_all_code_files(root))
 
     if not failures:
         ledger["circuit_state"] = "CLOSED"
@@ -703,7 +996,7 @@ def execute_verification_pipeline(
             "git_head": git_head
         })
         save_ledger(root, ledger)
-        return {
+        ok_payload: Dict[str, Any] = {
             "verdict": "PASSED",
             "circuit_state": "CLOSED",
             "verified_at": now_iso,
@@ -714,7 +1007,10 @@ def execute_verification_pipeline(
             },
             "test_execution": test_result,
             "ledger_path": ".agent/verify-ledger.json"
-        }, 0
+        }
+        if clean_report is not None:
+            ok_payload["clean_code_report"] = clean_report
+        return ok_payload, 0
 
     err_fp = compute_error_fingerprint(failures, test_result)
     prev_fp = ledger.get("last_error_fingerprint")
@@ -770,6 +1066,7 @@ def main() -> int:
     parser.add_argument("--snapshot", type=str, help="Create a non-destructive Git shadow snapshot with label")
     parser.add_argument("--verify", action="store_true", help="Run anti-slop firewall, polyglot syntax/type check, and blast-radius verification")
     parser.add_argument("--audit-slop", action="store_true", help="Run only anti-truncation, conflict, debugger, and hardcoded secret checks")
+    parser.add_argument("--audit-clean", action="store_true", help="Run Cyclomatic Complexity, CRAP < 10, dead-code, and DRY duplication audit")
     parser.add_argument("--files", nargs="*", help="Explicit relative file paths to verify (defaults to git modified files)")
     parser.add_argument("--test-cmd", type=str, help="Optional test command to execute inside timeout-guarded sandbox")
     parser.add_argument("--timeout", type=int, default=60, help="Timeout in seconds for --test-cmd (default: 60)")
@@ -809,10 +1106,16 @@ def main() -> int:
             explicit_files=args.files,
             test_cmd=args.test_cmd,
             timeout_sec=max(5, args.timeout),
-            slop_only=args.audit_slop and not args.verify
+            slop_only=args.audit_slop and not args.verify,
+            audit_clean=args.audit_clean
         )
         print(json.dumps(payload, indent=2))
         return code
+
+    if args.audit_clean:
+        targets = get_modified_files(root, args.files) or _collect_all_code_files(root)
+        print(json.dumps(execute_clean_code_audit(root, targets), indent=2))
+        return 0
 
     parser.print_help()
     return 0

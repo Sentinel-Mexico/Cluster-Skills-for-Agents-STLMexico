@@ -1,19 +1,19 @@
 # Gobernador de Verificación Runtime (`vibe-verify-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Compuerta determinista de verificación en tiempo de ejecución, cortafuegos anti-slop/alucinaciones, compilación por radio de impacto y *circuit breaker* con rollback atómico (`v1.0.0`) para flujos de vibecoding.
+Compuerta determinista de verificación en tiempo de ejecución, cortafuegos anti-slop, auditor de Complejidad Ciclomática y CRAP < 10 (`--audit-clean`), compilación por radio de impacto y *circuit breaker* con rollback atómico (`v1.1.0`).
 
 ---
 
 ## Resumen
 
-`vibe-verify-governor` cierra la brecha entre las *Domain Skills* de implementación y `semver-governor`. Antes de aceptar un entregable o iniciar un release, crea snapshots sombra no destructivos (`--snapshot`), escanea truncamientos del LLM, conflictos Git, debuggers olvidados y secretos de alta entropía (`--audit-slop`), valida compilación en archivos modificados y dependientes entrantes desde `.agent/topology-index.json` (`--verify`), ejecuta suites de pruebas con timeout y bóveda `.agent/recovery-vault/` (`--test-cmd`), y abre un *circuit breaker* ante bucles repetitivos de error.
+`vibe-verify-governor` cierra la brecha entre las *Domain Skills* y `semver-governor`. Antes de aceptar un entregable o release, crea snapshots sombra (`--snapshot`), escanea truncamientos, conflictos y secretos (`--audit-slop`), audita complejidad de McCabe ($CC \le 10$), índice CRAP < 10, anidamiento, código muerto y bloques duplicados DRY (`--audit-clean`), compila archivos modificados y dependientes (`--verify`), ejecuta pruebas con timeout (`--test-cmd`) y abre un *circuit breaker* ante bucles repetitivos.
 
 ---
 
@@ -21,6 +21,7 @@ Compuerta determinista de verificación en tiempo de ejecución, cortafuegos ant
 
 - **Snapshots Sombra Pre-Flight (`--snapshot`):** Registra checkpoints inmutables vía `git stash create` en `.agent/verify-ledger.json` sin ensuciar el historial de ramas.
 - **Cortafuegos Anti-Slop y Seguridad (`--audit-slop`):** Bloquea comentarios truncados con elipsis, stubs inconclusos, marcadores de conflicto, `debugger`/`breakpoint()`, imports rotos y credenciales de alta entropía ($H \ge 3.65$).
+- **Auditoría Clean Code, Complejidad y CRAP < 10 (`--audit-clean`):** Calcula complejidad ciclomática AST/léxica, índice CRAP cruzando pruebas, profundidad de anidamiento (`> 4`), longitud (`> 65`), aridad (`> 6`), código inalcanzable y clones DRY de 8 líneas.
 - **Compilación Políglota y Radio de Impacto (`--verify`):** Cruza dependientes `in<-` en `.agent/topology-index.json` y verifica sintaxis/tipos en Python (`ast` + `py_compile`), JSON (`json.loads`), Bash (`bash -n`), JS (`node --check`), TypeScript (`tsc --noEmit`) y Rust (`cargo check`).
 - **Ejecutor Aislado con Timeout (`--test-cmd`, `--timeout`):** Filtra comandos destructivos, limpia secretos de entorno, aplica límite de tiempo y archiva logs crudos en `.agent/recovery-vault/`.
 - **Circuit Breaker Anti-Espiral (`--rollback`, `--reset-circuit`):** Pasa a estado `OPEN` tras 2 huellas idénticas seguidas o 3 fallos consecutivos, obligando a restaurar snapshot o documentar causa raíz.
@@ -54,11 +55,12 @@ python3 skills/vibe-verify-governor/scripts/check_update.py --soft
 # 1. Crear snapshot sombra no destructivo previo a ediciones
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --snapshot "pre-feature-checkpoint"
 
-# 2. Ejecutar únicamente el cortafuegos estático anti-slop y secretos
+# 2. Ejecutar cortafuegos anti-slop y auditoría Clean Code CRAP < 10 / DRY
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-slop
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-clean
 
-# 3. Verificación completa: compilación, radio de impacto y pruebas con timeout
-python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify --test-cmd "bash ./scripts/validate-skills.sh"
+# 3. Verificación completa: compilación, Clean Code, radio de impacto y pruebas
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify --audit-clean --test-cmd "bash ./scripts/validate-skills.sh"
 
 # 4. Consultar ledger, revertir al último snapshot o reiniciar circuit breaker
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --status

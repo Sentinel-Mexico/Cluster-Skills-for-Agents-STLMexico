@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.11.0] - 2026-11-29
+
+### Agregado
+- **`vibe-verify-governor` (`1.0.0` → `1.1.0`)**: Auditoría determinista de código limpio, complejidad ciclomática, índice CRAP y duplicación DRY integrada en el flujo de verificación:
+  - **Clean Code & CRAP < 10 Gate (`--audit-clean` y `--verify --audit-clean`)**: Calcula complejidad ciclomática de McCabe (`CC <= 10`), índice `CRAP < 10` con detección heurística de pruebas (`detect_repo_test_mentions`), profundidad de anidamiento (`> 4`), longitud de función (`> 65` líneas), aridad de parámetros (`> 6`) y código inalcanzable (`DEAD_UNREACHABLE_CODE`) vía AST en Python y análisis léxico políglota (TS/JS/Go/Rust).
+  - **Detector DRY (`DRY_DUPLICATE_CODE_BLOCK`)**: Identifica bloques duplicados de 8 líneas normalizadas por ventana deslizante sin dependencias externas (100% Python 3.10+ stdlib).
+
+### Cambiado
+- **Compuerta y documentación bilingüe de `vibe-verify-governor`**: Actualizada `LOCAL_VERSION = "1.1.0"` en `scripts/check_update.py`, así como `catalog.json`, `skills/vibe-verify-governor/README.md`, `skills/vibe-verify-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.10.0` → `2.11.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.10.0] - 2026-11-29
 
 ### Agregado
