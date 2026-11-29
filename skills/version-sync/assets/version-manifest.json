@@ -1,9 +1,9 @@
 {
   "status": "discovered",
-  "ground_truth_source": ".agent/semver-ledger.json",
-  "target_version": "2.1.0",
+  "ground_truth_source": "package.json",
+  "target_version": "2.1.1",
   "base_version": "2.0.0",
-  "updated_at": "2026-11-29T05:56:44Z",
+  "updated_at": "2026-11-29T06:11:35Z",
   "count": 5,
   "tracked_files": [
     "README.es.md",
@@ -16,20 +16,20 @@
     {
       "path": "README.es.md",
       "categories": [
-        "shield_badge"
+        "exact_version_token"
       ],
       "detected_versions": [
-        "2.1.0"
+        "2.1.1"
       ],
       "in_sync": true
     },
     {
       "path": "README.md",
       "categories": [
-        "shield_badge"
+        "exact_version_token"
       ],
       "detected_versions": [
-        "2.1.0"
+        "2.1.1"
       ],
       "in_sync": true
     },
@@ -39,10 +39,9 @@
         "json_version"
       ],
       "detected_versions": [
-        "2.0.0",
-        "2.1.0"
+        "2.1.1"
       ],
-      "in_sync": false
+      "in_sync": true
     },
     {
       "path": "package.json",
@@ -50,7 +49,7 @@
         "json_version"
       ],
       "detected_versions": [
-        "2.1.0"
+        "2.1.1"
       ],
       "in_sync": true
     },
@@ -60,7 +59,7 @@
         "dedicated_plaintext"
       ],
       "detected_versions": [
-        "2.1.0"
+        "2.1.1"
       ],
       "in_sync": true
     }

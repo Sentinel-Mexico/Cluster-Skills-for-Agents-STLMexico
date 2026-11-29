@@ -1,0 +1,74 @@
+# Sentinel México · Catálogo de Skills
+
+> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
+
+Este directorio aloja las **Agent Skills** oficiales desarrolladas por el equipo de **Sentinel México** bajo el estándar abierto [agentskills.io](https://agentskills.io/specification). Cada skill vive en su propia subcarpeta (`skills/<nombre-skill>/`) y debe mantenerse sincronizada con el registro maestro [`../catalog.json`](../catalog.json).
+
+---
+
+## Skills registradas (10 Skills Activas)
+
+| Skill | Categoría | Versión | Estado | Documentación | Descripción |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`artisan-web-design`](artisan-web-design/README.es.md) | `diseno` | `1.0.0` | `active` | [`SKILL.md`](artisan-web-design/SKILL.md) | Super-skill unificada de diseño web anti-AI-slop, dirección de arte, 18 arquetipos curados, APIs web modernas OKLCH, cortafuegos de 19 señales y motor `--lint`. |
+| [`git-push-governor`](git-push-governor/README.es.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](git-push-governor/SKILL.md) | Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (`changelog.md`/`changelog-dev.md`) conectado con `.agent/semver-ledger.json`. |
+| [`i18n-governor`](i18n-governor/README.es.md) | `localizacion` | `2.0.0` | `active` | [`SKILL.md`](i18n-governor/SKILL.md) | Gobernador universal i18n con idioma maestro + 51 idiomas, estandarización en `/locale/`, escáner `--scan-hardcoded`, validación de placeholders y paridad del 100%. |
+| [`project-architect-governor`](project-architect-governor/README.es.md) | `arquitectura` | `2.0.0` | `active` | [`SKILL.md`](project-architect-governor/SKILL.md) | Arquitecto universal multi-dispositivo y entrevistador `grill-me` por fronteras (`new`/`adaptation`/`integration`, 6 plantillas, 5 dispositivos y acoplamiento automático con `i18n-governor` y `theme-style-governor`). |
+| [`readme-generator`](readme-generator/README.es.md) | `documentacion` | `2.0.0` | `active` | [`SKILL.md`](readme-generator/SKILL.md) | Generador políglota de `README.md` (EN/ES/Bilingüe) con selector interactivo, +25 badges `for-the-badge`, bloques `SENTINEL:CUSTOM`, cadencia de 5 cambios y auditor `--verify`. |
+| [`semver-governor`](semver-governor/README.es.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](semver-governor/SKILL.md) | Motor políglota SemVer 2.0.0 con análisis heurístico de impacto en `git diff`, graduación de hito (`>= 1.0.0`), ledger anti-inflación, pre-releases, reclasificación y rollback atómico. |
+| [`seo-aeo-geo-content-architect`](seo-aeo-geo-content-architect/README.es.md) | `contenido` | `1.0.0` | `active` | [`SKILL.md`](seo-aeo-geo-content-architect/SKILL.md) | Arquitecto de contenidos para SEO, AEO y GEO con auditoría de chunking RAG, tácticas GEO-bench, reglas E-E-A-T 2.0, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
+| [`theme-style-governor`](theme-style-governor/README.es.md) | `diseno` | `2.0.0` | `active` | [`SKILL.md`](theme-style-governor/SKILL.md) | Gobernador universal de arquitectura visual (`styles/` o `themes/`), paridad `light`/`dark` adaptable al SO, contraste WCAG AA, escáner `--scan-hardcoded` y blindaje 100% responsivo (`layouts/responsive.css`). |
+| [`token-economy-governor`](token-economy-governor/README.es.md) | `gobernanza` | `1.0.0` | `active` | [`SKILL.md`](token-economy-governor/SKILL.md) | Gobernador bidireccional de tokens: mapa topológico incremental DSM (`.agent/TOPOLOGY_MATRIX.md`), bóveda de recuperación de comandos, compactación de documentos y perfiles telegráficos de salida. |
+| [`version-sync`](version-sync/README.es.md) | `automatizacion` | `2.0.0` | `active` | [`SKILL.md`](version-sync/SKILL.md) | Sincronizador universal de versiones (`v2.0.0`) y auditor de *drift* enlazado con `.agent/semver-ledger.json` para manifiestos, componentes UI, constantes y badges protegiendo changelogs y lockfiles. |
+
+---
+
+## Categorías disponibles
+
+Las categorías válidas están definidas en [`../catalog.json`](../catalog.json):
+
+| ID (`category`) | Nombre | Propósito |
+| :--- | :--- | :--- |
+| `arquitectura` | Arquitectura | Arquitectura y scaffolding multi-dispositivo de proyectos |
+| `automatizacion` | Automatización | Automatización de flujos y tareas repetitivas |
+| `calidad` | Calidad | Pruebas, QA, linting y revisión de código |
+| `contenido` | Contenido, SEO/AEO y GEO | Arquitectura de contenidos, posicionamiento orgánico, motores de respuesta y citabilidad en LLMs |
+| `diseno` | Diseño y Frontend | Dirección de arte, sistemas de diseño, UI artesanal y plataforma web moderna |
+| `documentacion` | Documentación | Documentación técnica, changelogs y guías |
+| `gobernanza` | Gobernanza | Estándares, versionado, Git y cumplimiento interno |
+| `localizacion` | Internacionalización y Localización | Gestión multilingüe i18n, diccionarios `/locale/`, paridad de claves y política *zero-hardcoding* |
+| `operaciones` | Operaciones | DevOps, despliegue, observabilidad e infraestructura |
+| `seguridad` | Seguridad | Auditoría, endurecimiento y buenas prácticas de seguridad |
+
+---
+
+## Estructura de una skill
+
+```text
+skills/<nombre-skill>/
+├── SKILL.md           # Obligatorio: contrato YAML y flujo de ejecución (<500 líneas)
+├── README.md          # Obligatorio: documentación principal en inglés
+├── README.es.md       # Obligatorio: espejo de documentación en español
+├── scripts/           # Opcional: scripts deterministas sin dependencias externas (Python, Bash, Node.js)
+├── references/        # Opcional: manuales y especificaciones cargadas bajo demanda
+└── assets/            # Opcional: plantillas, presets JSON o recursos estáticos
+```
+
+---
+
+## Cómo agregar una nueva skill
+
+1. Copia la plantilla base a un nuevo directorio en `kebab-case`:
+   ```bash
+   cp -r templates/skill-template skills/<nombre-skill>
+   ```
+2. Edita `skills/<nombre-skill>/SKILL.md`, `README.md` (inglés principal) y `README.es.md` (espejo en español):
+   - Asegura que `name` en el frontmatter coincida exactamente con `<nombre-skill>`.
+   - Define `description` como contrato claro de activación (`<= 1024` caracteres) y mantén el cuerpo bajo `500` líneas.
+   - Declara `license: MIT` y `Sentinel Mexico` en los metadatos de autor.
+3. Registra la skill en [`../catalog.json`](../catalog.json) dentro de `"skills"` siguiendo el esquema [`../catalog.schema.json`](../catalog.schema.json).
+4. Agrega la fila correspondiente en este archivo ([`README.es.md`](README.es.md)), en [`README.md`](README.md) y en [`../README.md`](../README.md) / [`../README.es.md`](../README.es.md).
+
+---
+
+[← Volver a la documentación principal del repositorio](../README.es.md)

@@ -5,6 +5,15 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.1.1] - 2026-11-29
+
+### Añadido
+- Estandarización bilingüe de todos los README del repositorio (inglés como `README.md` principal + espejo en español `README.es.md`) en el catálogo `skills/` (`skills/README.md` y `skills/README.es.md`) y en las 10 skills activas (`artisan-web-design`, `git-push-governor`, `i18n-governor`, `project-architect-governor`, `readme-generator`, `semver-governor`, `seo-aeo-geo-content-architect`, `theme-style-governor`, `token-economy-governor` y `version-sync`).
+
+### Cambiado
+- Actualización de enlaces en `README.md` y `README.es.md` raíz hacia los respectivos pares `README.md` / `README.es.md` del catálogo y de cada skill.
+- Bump SemVer `patch` de `2.1.0` a `2.1.1` en `package.json`, `version.txt`, `catalog.json` (`cluster.version`) y badges de portada.
+
 ## [2.1.0] - 2026-11-29
 
 ### Añadido
