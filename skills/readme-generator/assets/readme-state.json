@@ -1,0 +1,11 @@
+{
+  "last_sync_entries": 1,
+  "last_synced_version": "0.1.0",
+  "preferred_language": "bi",
+  "optional_modules": {
+    "comparative_table": false,
+    "architecture_security": true,
+    "repository_structure": true
+  },
+  "updated_at": "2026-11-29T05:11:32Z"
+}

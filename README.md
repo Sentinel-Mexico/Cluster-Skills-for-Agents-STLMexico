@@ -1,134 +1,179 @@
-# Sentinel México · Cluster de Skills para Agentes
+# Sentinel Mexico · Official Agent Skills Cluster
 
-[![Versión](https://img.shields.io/badge/version-0.1.0-blue.svg)](version.txt)
-[![Estándar](https://img.shields.io/badge/spec-agentskills.io-0A66C2.svg)](https://agentskills.io/specification)
-[![Licencia: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.0-blue?style=for-the-badge)](package.json)
+[![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
+[![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Bash](https://img.shields.io/badge/Shell-Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)](https://www.gnu.org/software/bash/)
+[![License](https://img.shields.io/badge/License-MIT-red?style=for-the-badge)](LICENSE)
 
-Repositorio oficial del **cluster de skills para agentes de IA** desarrollado por el equipo de **Sentinel México**. Está diseñado desde cero bajo el estándar abierto [agentskills.io](https://agentskills.io/specification) para centralizar, documentar y distribuir capacidades reutilizables entre los distintos entornos de desarrollo asistido por agentes.
+> 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
----
-
-## 1. Propósito del repositorio
-
-Este proyecto funciona como fuente única de verdad para las skills internas y públicas creadas por el equipo de **Sentinel México**:
-
-- **Registro estructurado**: inventario legible por máquina en [`catalog.json`](catalog.json) validado con [`catalog.schema.json`](catalog.schema.json).
-- **Índice humano**: tabla de skills y categorías en [`skills/README.md`](skills/README.md).
-- **Estandarización**: plantilla base en [`templates/skill-template/SKILL.md`](templates/skill-template/SKILL.md) para que cada nueva skill cumpla el mismo formato desde el primer día.
+The official **Sentinel Mexico** Agent Skills Cluster engineered under the open [agentskills.io](https://agentskills.io) specification. This repository provides deterministic, Code-as-Skill agent capabilities for frontend craftsmanship, SEO/AEO/GEO content architecture, token budget governance, SemVer release automation, multi-target version synchronization, i18n parity, and institutional documentation across 30+ AI coding runtimes.
 
 ---
 
-## 2. Estructura del repositorio
+## Overview
+
+Modern AI coding agents waste context tokens and introduce drift when forced to reason manually over repetitive parsing, release math, localization diffs, or UI quality gates. This cluster solves that by pairing concise `SKILL.md` contracts (<500 lines) with zero-dependency Python 3 engines (`scripts/`) and on-demand reference manuals (`references/`).
+
+Every skill in the catalog follows progressive disclosure, deterministic JSON verdicts, and strict schema validation via [`catalog.json`](catalog.json) and [`catalog.schema.json`](catalog.schema.json), enabling teams inside and outside Sentinel Mexico to deploy standardized workflows into Antigravity, Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot, and Windsurf.
+
+---
+
+## Key Features
+
+- **Code-as-Skill Determinism:** Heavy inspections, AST/regex scans, SemVer calculations, and JSON-LD validations run in standard-library Python 3 scripts rather than multi-turn LLM reasoning loops.
+- **Machine-Readable Registry:** All skills and categories are tracked in [`catalog.json`](catalog.json), validated against [`catalog.schema.json`](catalog.schema.json), and indexed in [`skills/README.md`](skills/README.md).
+- **24-Hour Update Check Gate:** Governance skills include deterministic `check_update.py` runners with local caching and silent offline fallbacks.
+- **Cross-Platform Deployment:** [`scripts/install-skill.sh`](scripts/install-skill.sh) deploys skills via symlink or copy across 40+ provider targets with automatic `.agents/skills/` deduplication.
+- **Canonical Skills Catalog (8 Active Skills):**
+
+| Skill | Category | Version | Purpose |
+| :--- | :--- | :--- | :--- |
+| [`artisan-web-design`](skills/artisan-web-design/SKILL.md) | `diseno` | `1.0.0` | Anti-AI-slop web design, 18 curated archetypes, OKLCH/modern web platform APIs, 19-signal firewall, and deterministic `--lint` engine. |
+| [`git-push-governor`](skills/git-push-governor/SKILL.md) | `gobernanza` | `2.0.0` | Interactive Git push coordinator and idempotent dual-changelog synchronizer linked to `.agent/semver-ledger.json`. |
+| [`i18n-governor`](skills/i18n-governor/SKILL.md) | `localizacion` | `2.0.0` | Universal i18n governor with 51-language catalog, `/locale/` normalization, `--scan-hardcoded`, and 100% parity auditing. |
+| [`readme-generator`](skills/readme-generator/SKILL.md) | `documentacion` | `2.0.0` | Polyglot README generator (ES/EN/Bilingual) with `for-the-badge` Shields.io, 5-changelog cadence, custom block preservation, and `--verify`. |
+| [`semver-governor`](skills/semver-governor/SKILL.md) | `gobernanza` | `2.0.0` | Polyglot SemVer 2.0.0 engine with `git diff` impact analysis, `>= 1.0.0` milestone graduation, anti-inflation ledger, and rollback. |
+| [`seo-aeo-geo-content-architect`](skills/seo-aeo-geo-content-architect/SKILL.md) | `contenido` | `1.0.0` | SEO, AEO, and GEO content architect with RAG chunking checks, GEO-bench density rules, JSON-LD `@graph` validator, and `robots.txt`/`llms.txt` governance. |
+| [`token-economy-governor`](skills/token-economy-governor/SKILL.md) | `gobernanza` | `1.0.0` | Bidirectional token governor building incremental DSM topology maps, recovery-vault command digests, and high-density output profiles. |
+| [`version-sync`](skills/version-sync/SKILL.md) | `automatizacion` | `2.0.0` | Universal version synchronizer and drift auditor reading `.agent/semver-ledger.json` while shielding historical changelogs and lockfiles. |
+
+---
+
+## Architecture & Security
+
+```mermaid
+flowchart TD
+    Agent["AI Coding Agent (Antigravity / Claude Code / Cursor)"] --> TokenGov["token-economy-governor (DSM Topology & Vault)"]
+    TokenGov --> Domain["Domain Skills (artisan-web-design / seo-aeo-geo / i18n)"]
+    Domain --> Semver["semver-governor (.agent/semver-ledger.json)"]
+    Semver --> Sync["version-sync (--verify / --sync)"]
+    Semver --> Readme["readme-generator (5-Change Cadence & --verify)"]
+    Sync --> Push["git-push-governor (Atomic Commit & Push)"]
+    Readme --> Push
+    Validate["scripts/validate-skills.sh"] -. "Schema & Line Gate" .-> Catalog["catalog.json & skills/*/SKILL.md"]
+```
+
+- **Zero External Dependencies:** All skill scripts execute purely on Python 3 standard library and POSIX Bash, eliminating third-party supply-chain risk during runtime execution.
+- **No Credential Hardcoding & File Shielding:** Automated engines exclude `.git/`, `node_modules/`, lockfiles, and historical changelogs from destructive edits while scanning binaries (`\x00`) and oversized artifacts (`>2 MB`).
+- **Validation Gate:** [`scripts/validate-skills.sh`](scripts/validate-skills.sh) enforces the `<500` line ceiling, `kebab-case` naming parity, `MIT` license declaration, single-level folder depth, and JSON Schema conformance against [`catalog.schema.json`](catalog.schema.json).
+
+---
+
+## Repository Structure
 
 ```text
 Cluster-Skills-for-Agents-STLMexico/
-├── .gitignore
-├── CHANGELOG.md
-├── LICENSE
-├── README.md
-├── catalog.json
-├── catalog.schema.json
-├── package.json
-├── version.txt
 ├── scripts/
 │   ├── install-skill.sh
 │   └── validate-skills.sh
 ├── skills/
-│   ├── README.md
 │   ├── artisan-web-design/
-│   │   ├── SKILL.md
-│   │   ├── assets/
-│   │   ├── references/
-│   │   └── scripts/
+│   ├── git-push-governor/
+│   ├── i18n-governor/
+│   ├── readme-generator/
 │   ├── semver-governor/
-│   │   ├── SKILL.md
-│   │   ├── assets/
-│   │   ├── references/
-│   │   └── scripts/
 │   ├── seo-aeo-geo-content-architect/
-│   │   ├── SKILL.md
-│   │   ├── assets/
-│   │   ├── references/
-│   │   └── scripts/
-│   └── token-economy-governor/
-│       ├── SKILL.md
-│       ├── references/
-│       └── scripts/
-└── templates/
-    └── skill-template/
-        └── SKILL.md
+│   ├── token-economy-governor/
+│   ├── version-sync/
+│   └── README.md
+├── templates/
+│   └── skill-template/
+├── catalog.json
+├── catalog.schema.json
+├── CHANGELOG.md
+├── LICENSE
+├── package.json
+├── README.es.md
+├── README.md
+└── version.txt
 ```
 
 ---
 
-## 3. Catálogo estructurado (`catalog.json`)
+## Getting Started & Installation
 
-El cluster separa la definición estructurada de las skills de su documentación en Markdown mediante tres piezas sincronizadas:
+### Prerequisites
+- `Python 3.10+`
+- `Git` CLI
+- `Bash` (Linux/macOS/WSL) or Node.js (`npx skills`) for remote installs
 
-1. [`catalog.schema.json`](catalog.schema.json): esquema JSON Schema (Draft 2020-12) que define los campos obligatorios, formatos SemVer, estados permitidos (`draft`, `active`, `deprecated`) y reglas de nombrado.
-2. [`catalog.json`](catalog.json): registro maestro con los metadatos del cluster, las 9 categorías oficiales (`arquitectura`, `automatizacion`, `calidad`, `contenido`, `diseno`, `documentacion`, `gobernanza`, `operaciones`, `seguridad`) y el arreglo `"skills"`.
-3. [`skills/README.md`](skills/README.md): índice visual en Markdown para consulta rápida del equipo.
-
----
-
-## 4. Estándar de skills (`agentskills.io`)
-
-Toda skill alojada en `skills/<nombre-skill>/` debe cumplir estas reglas:
-
-- **Nombrado `kebab-case`**: el campo `name` del frontmatter YAML (máximo 64 caracteres, patrón `^[a-z0-9-]+$`) debe coincidir exactamente con el nombre del directorio.
-- **Contrato de activación (`description`)**: entre 1 y 1024 caracteres describiendo qué hace la skill y cuándo debe activarse.
-- **Autoría**: `metadata.author` debe atribuirse a `Sentinel México`.
-- **Divulgación progresiva**: mantener `SKILL.md` por debajo de 500 líneas; cuando una skill requiera lógica pesada o manuales extensos, dividirlos en subcarpetas opcionales (`scripts/`, `references/`, `assets/`).
-
----
-
-## 5. Cómo crear y registrar una nueva skill
-
-1. Copia la plantilla base hacia `skills/<nombre-skill>/`:
-   ```bash
-   cp -r templates/skill-template skills/<nombre-skill>
-   ```
-2. Edita `skills/<nombre-skill>/SKILL.md` adaptando `name`, `description`, `metadata.category`, instrucciones y guardrails.
-3. Añade la entrada correspondiente en el arreglo `"skills"` de [`catalog.json`](catalog.json) respetando [`catalog.schema.json`](catalog.schema.json).
-4. Actualiza la tabla de skills registradas en [`skills/README.md`](skills/README.md).
-5. Documenta el cambio en [`CHANGELOG.md`](CHANGELOG.md).
-
----
-
-## 6. Validación e instalación en agentes
-
-Valida las especificaciones `SKILL.md` y el catálogo antes de publicar:
+### Local Validation & Deployment
 
 ```bash
+# 1. Clone the official Sentinel Mexico cluster
+git clone https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico.git
+cd Cluster-Skills-for-Agents-STLMexico
+
+# 2. Validate all SKILL.md contracts and catalog.json schema
 bash ./scripts/validate-skills.sh
+
+# 3. Install a specific skill (or 'all') via symlink into project targets
+./scripts/install-skill.sh \
+  --skill all \
+  --providers universal,antigravity,claude-code \
+  --scope project \
+  --method symlink \
+  --force
 ```
 
-Instala una skill localmente mediante el instalador oficial o directamente desde GitHub:
+### Direct Remote Installation
 
 ```bash
-# Instalación local por symlink para Universal, Antigravity y Claude Code
-./scripts/install-skill.sh --skill artisan-web-design --providers universal,antigravity,claude-code --scope project --method symlink --force
+# Project scope
+npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <skill-name>
 
-# Instalación remota en el proyecto actual
-npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <nombre-skill>
-
-# Instalación global para el usuario
-npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <nombre-skill> -g
+# Global user scope
+npx skills add Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico --skill <skill-name> -g
 ```
 
-Rutas principales donde los agentes cargan skills:
+### Provider Target Paths
 
-| Plataforma | Alcance de proyecto | Alcance de usuario |
+| Provider | Project Scope | User Scope |
 | :--- | :--- | :--- |
-| **Universal (`.agents`)** | `.agents/skills/<nombre-skill>/` | `~/.config/agents/skills/<nombre-skill>/` |
-| **Antigravity** | `.agent/skills/<nombre-skill>/` | `~/.gemini/antigravity/skills/<nombre-skill>/` |
-| **Claude Code** | `.claude/skills/<nombre-skill>/` | `~/.claude/skills/<nombre-skill>/` |
-| **Cursor** | `.agents/skills/<nombre-skill>/` | `~/.cursor/skills/<nombre-skill>/` |
+| **Universal (`.agents`)** | `.agents/skills/<skill-name>/` | `~/.config/agents/skills/<skill-name>/` |
+| **Antigravity** | `.agent/skills/<skill-name>/` | `~/.gemini/antigravity/skills/<skill-name>/` |
+| **Claude Code** | `.claude/skills/<skill-name>/` | `~/.claude/skills/<skill-name>/` |
+| **Cursor** | `.agents/skills/<skill-name>/` | `~/.cursor/skills/<skill-name>/` |
 
 ---
 
-## 7. Organización y licencia
+## Tech Stack
 
-- **Equipo y mantenimiento**: Sentinel México
-- **Repositorio oficial**: https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico
-- **Licencia**: [MIT License](LICENSE)
+| Layer | Technologies |
+| :--- | :--- |
+| **Skill Specification** | `agentskills.io` YAML Frontmatter + Markdown Contracts |
+| **Deterministic Engines** | Python 3.10+ (Standard Library: `ast`, `re`, `json`, `urllib`, `hashlib`, `subprocess`) |
+| **Automation & Tooling** | POSIX Bash (`install-skill.sh`, `validate-skills.sh`) |
+| **Metadata & Schemas** | JSON Schema Draft 2020-12 (`catalog.schema.json`), `package.json`, `version.txt` |
+| **Diagrams & Badges** | Mermaid (`flowchart`), Shields.io (`style=for-the-badge`) |
+
+---
+
+## Documentation & Changelogs
+
+- **Spanish Mirror:** [`README.es.md`](README.es.md)
+- **Skills Index:** [`skills/README.md`](skills/README.md)
+- **Machine Registry & Schema:** [`catalog.json`](catalog.json) & [`catalog.schema.json`](catalog.schema.json)
+- **Base Skill Template:** [`templates/skill-template/SKILL.md`](templates/skill-template/SKILL.md)
+- **Release History:** [`CHANGELOG.md`](CHANGELOG.md)
+
+---
+
+## Contributing
+
+1. Scaffold a new skill from the canonical template:
+   ```bash
+   cp -r templates/skill-template skills/<my-skill-name>
+   ```
+2. Keep `SKILL.md` under `500` lines, match `name` with the directory name in `kebab-case`, attribute `author` to `Sentinel Mexico`, and offload deep manuals to `references/`.
+3. Register the skill in [`catalog.json`](catalog.json) and [`skills/README.md`](skills/README.md).
+4. Run `bash ./scripts/validate-skills.sh` before opening a Pull Request toward `main`.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see [`LICENSE`](LICENSE) for full terms. Maintained by **Sentinel Mexico**.

@@ -9,9 +9,13 @@ Este directorio aloja las skills desarrolladas por el equipo de **Sentinel Méxi
 | Skill | Categoría | Versión | Estado | Descripción |
 | :--- | :--- | :--- | :--- | :--- |
 | [`artisan-web-design`](artisan-web-design/SKILL.md) | `diseno` | `1.0.0` | `active` | Super-skill unificada de diseño web anti-AI-slop, dirección de arte, cortafuegos de 19 señales, contratos `DESIGN.md`/`PRODUCT.md`, APIs web modernas y auditoría determinista. |
+| [`git-push-governor`](git-push-governor/SKILL.md) | `gobernanza` | `2.0.0` | `active` | Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (`changelog.md`/`changelog-dev.md`) enlazado con `.agent/semver-ledger.json`. |
+| [`i18n-governor`](i18n-governor/SKILL.md) | `localizacion` | `2.0.0` | `active` | Gobernador universal i18n (`v2.0.0`): idioma maestro + 51 idiomas, estandarización en `/locale/`, escáner `--scan-hardcoded` y paridad 100% sin fallbacks. |
+| [`readme-generator`](readme-generator/SKILL.md) | `documentacion` | `2.0.0` | `active` | Generador políglota de `README.md` (ES/EN/Bilingüe) con selector interactivo, +25 badges `for-the-badge`, bloques `SENTINEL:CUSTOM`, cadencia de 5 cambios y auditor `--verify`. |
 | [`semver-governor`](semver-governor/SKILL.md) | `gobernanza` | `2.0.0` | `active` | Gobernador políglota SemVer 2.0.0 con análisis heurístico de impacto en `git diff`, hito de producción (`>= 1.0.0`), ledger anti-inflación y rollback atómico. |
 | [`seo-aeo-geo-content-architect`](seo-aeo-geo-content-architect/SKILL.md) | `contenido` | `1.0.0` | `active` | Arquitecto de contenidos para SEO, AEO y GEO con chunking RAG, tácticas GEO-bench, E-E-A-T 2.0, validador JSON-LD `@graph` y gobernanza `robots.txt`/`llms.txt`. |
 | [`token-economy-governor`](token-economy-governor/SKILL.md) | `gobernanza` | `1.0.0` | `active` | Gobernador bidireccional de tokens: mapa topológico incremental DSM (`.agent/TOPOLOGY_MATRIX.md`), bóveda de recuperación, compactación de documentos y sintaxis telegráfica de salida. |
+| [`version-sync`](version-sync/SKILL.md) | `automatizacion` | `2.0.0` | `active` | Sincronizador universal de versiones (`v2.0.0`) y auditor de *drift* enlazado con `.agent/semver-ledger.json` para manifiestos, UI, constantes y badges de README. |
 
 ---
 
@@ -28,6 +32,7 @@ Las categorías válidas están definidas en [`../catalog.json`](../catalog.json
 | `diseno` | Diseño y Frontend | Dirección de arte, sistemas de diseño, UI artesanal y plataforma web moderna |
 | `documentacion` | Documentación | Documentación técnica, changelogs y guías |
 | `gobernanza` | Gobernanza | Estándares, versionado, Git y cumplimiento interno |
+| `localizacion` | Internacionalización y Localización | Gestión multilingüe i18n, diccionarios `/locale/`, paridad de claves y política *zero-hardcoding* |
 | `operaciones` | Operaciones | DevOps, despliegue, observabilidad e infraestructura |
 | `seguridad` | Seguridad | Auditoría, endurecimiento y buenas prácticas de seguridad |
 

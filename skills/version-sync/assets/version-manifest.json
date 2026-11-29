@@ -1,0 +1,89 @@
+{
+  "status": "discovered",
+  "ground_truth_source": "package.json",
+  "target_version": "0.1.0",
+  "base_version": null,
+  "updated_at": "2026-11-29T05:11:33Z",
+  "count": 7,
+  "tracked_files": [
+    "README.es.md",
+    "README.md",
+    "catalog.json",
+    "package.json",
+    "skills/README.md",
+    "skills/readme-generator/assets/readme-state.json",
+    "version.txt"
+  ],
+  "details": [
+    {
+      "path": "README.es.md",
+      "categories": [
+        "shield_badge"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "README.md",
+      "categories": [
+        "shield_badge"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "catalog.json",
+      "categories": [
+        "json_version"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "package.json",
+      "categories": [
+        "json_version"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "skills/README.md",
+      "categories": [
+        "json_version"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "skills/readme-generator/assets/readme-state.json",
+      "categories": [
+        "exact_version_token"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    },
+    {
+      "path": "version.txt",
+      "categories": [
+        "dedicated_plaintext"
+      ],
+      "detected_versions": [
+        "0.1.0"
+      ],
+      "in_sync": true
+    }
+  ]
+}

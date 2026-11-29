@@ -45,6 +45,11 @@
       "description": "Estándares, versionado, Git y cumplimiento interno"
     },
     {
+      "id": "localizacion",
+      "name": "Internacionalización y Localización",
+      "description": "Gestión multilingüe i18n, diccionarios /locale/, paridad de claves y política zero-hardcoding"
+    },
+    {
       "id": "operaciones",
       "name": "Operaciones",
       "description": "DevOps, despliegue, observabilidad e infraestructura"
@@ -102,6 +107,54 @@
       "description": "Gobernador políglota de versionado semántico SemVer 2.0.0: análisis heurístico de impacto en git diff, escritura atómica multi-manifiesto, regla de hito de producción (>= 1.0.0), protección anti-inflación por ciclo (.agent/semver-ledger.json), pre-releases, reclasificación y rollback.",
       "authors": ["Sentinel Mexico"],
       "tags": ["semver", "versioning", "release", "git", "polyglot-manifests", "governance"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "git-push-governor",
+      "name": "Git Push & Dual-Changelog Governor",
+      "version": "2.0.0",
+      "category": "gobernanza",
+      "status": "active",
+      "path": "skills/git-push-governor",
+      "description": "Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (changelog.md y changelog-dev.md) conectado al ledger de semver-governor (.agent/semver-ledger.json), con hooks pre-push, commit atómico y sincronización multi-rama.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["git", "push", "changelog", "release", "semver-ledger", "governance"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "version-sync",
+      "name": "Universal Version Synchronizer",
+      "version": "2.0.0",
+      "category": "automatizacion",
+      "status": "active",
+      "path": "skills/version-sync",
+      "description": "Sincronizador universal de versiones y auditor de drift (v2.0.0) enlazado con .agent/semver-ledger.json para propagar cambios de versión a version.txt, manifiestos políglotas, componentes UI, constantes de código y badges de README protegiendo changelogs históricos y lockfiles.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["version-sync", "semver", "drift-audit", "polyglot", "release", "automation"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "readme-generator",
+      "name": "Universal Polyglot README Generator",
+      "version": "2.0.0",
+      "category": "documentacion",
+      "status": "active",
+      "path": "skills/readme-generator",
+      "description": "Generador políglota de README.md institucionales (ES, EN o Bilingüe Espejo) con selector interactivo de idioma y módulos opcionales, +25 badges Shields.io for-the-badge, preservación de bloques SENTINEL:CUSTOM, cadencia automática cada 5 cambios en changelog, bloqueo frente a version-sync y auditor --verify.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["readme", "documentation", "shields-io", "mermaid", "bilingual", "cadence"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "i18n-governor",
+      "name": "Universal i18n & Localization Governor",
+      "version": "2.0.0",
+      "category": "localizacion",
+      "status": "active",
+      "path": "skills/i18n-governor",
+      "description": "Gobernador universal de internacionalización (v2.0.0): selección de idioma maestro y catálogo de 51 idiomas, estandarización estricta en /locale/, escáner zero-hardcoding de código fuente, detección de copias sin traducir, validación de placeholders y paridad del 100%.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["i18n", "localization", "51-languages", "locale", "zero-hardcoding", "parity"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]
