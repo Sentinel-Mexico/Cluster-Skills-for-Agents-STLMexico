@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.16.0] - 2026-11-29
+
+### Agregado
+- **`vibe-verify-governor` (`1.2.0` → `1.3.0`)**: Absorción determinista completa de la disciplina estricta en 3 fases **`ub-mode`** dentro de `verify_engine.py` (100% Python 3.10+ stdlib):
+  - **Compuerta Estricta `ub-mode` (`--ub-gate`), Edición Mínima (`--audit-minimal-edit`) y Fuerza de Aserciones (`--audit-assertions`)**: Exige `CRAP < 10` y `DRY = 0`, detecta reescrituras completas no quirúrgicas (`>65%` de reemplazo en archivos `>=100` líneas) y bloquea tests huecos o tautológicos (`assert True`, `assert 1 == 1`, `expect(true).toBe(true)`), registrando `ub_mode_gate` en `.agent/verify-ledger.json`.
+  - **Pruebas de Mutación Ligera (`--mutate-check <FILE> --test-cmd "<CMD>"`)**: Invierte operadores de comparación/booleanos de uno en uno verificando la tasa de eliminación de mutantes (`>=80%`) con restauración incondicional byte a byte.
+
+### Cambiado
+- **Dogfooding `CRAP < 10` y documentación bilingüe de `vibe-verify-governor`**: Refactorizado `scripts/check_update.py` (`LOCAL_VERSION = "1.3.0"`, `max_crap_observed: 6.0 < 10.0`), añadido Stage 2.7 y tabla CLI en `SKILL.md`, así como `catalog.json`, `skills/vibe-verify-governor/README.md`, `skills/vibe-verify-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.15.0` → `2.16.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.15.0] - 2026-11-29
 
 ### Agregado

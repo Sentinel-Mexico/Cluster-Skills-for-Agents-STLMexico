@@ -1,13 +1,13 @@
 # Vibe Verify Governor (`vibe-verify-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Deterministic runtime verification gate, anti-hallucination firewall, McCabe CC & CRAP < 10 clean-code auditor (`--audit-clean`), closed-loop TDD workflow (`--audit-tdd`, `--scaffold-test`), root smoke build (`--smoke-build`), Playwright E2E (`--e2e`), and circuit-breaker governor (`v1.2.0`).
+Deterministic runtime verification gate, anti-hallucination firewall, strict 3-phase `ub-mode` gate (`--ub-gate`: `CRAP < 10`, minimal edit, assertion strength, `--mutate-check`), closed-loop TDD (`--audit-tdd`, `--scaffold-test`), root smoke build (`--smoke-build`), Playwright E2E (`--e2e`), and circuit-breaker governor (`v1.3.0`).
 
 ---
 
@@ -23,6 +23,7 @@ Deterministic runtime verification gate, anti-hallucination firewall, McCabe CC 
 - **Anti-Slop & Security Firewall (`--audit-slop`):** Blocks lazy LLM ellipsis truncation, unimplemented agent stubs, Git conflict markers, leftover `debugger`/`breakpoint()` calls, broken local imports, and high-entropy credentials ($H \ge 3.65$).
 - **Clean Code, Complexity & CRAP < 10 Gate (`--audit-clean`):** Computes Python/polyglot McCabe Cyclomatic Complexity, CRAP score against test mentions, nesting depth (`> 4`), length (`> 65`), parameter arity (`> 6`), unreachable code, and 8-line DRY clones.
 - **Blast-Radius Polyglot Verification (`--verify`):** Cross-references `.agent/topology-index.json` (`in<-` dependents) and validates Python (`ast` + `py_compile`), JSON (`json.loads`), POSIX Bash (`bash -n`), Node JS (`node --check`), TypeScript (`tsc --noEmit`), and Rust (`cargo check`).
+- **Strict `ub-mode` Gate & Shadow Mutation Testing (`--ub-gate`, `--audit-minimal-edit`, `--audit-assertions`, `--mutate-check`):** Enforces minimal diff churn (`<=65%`), `CRAP < 10`, zero DRY clones, non-hollow/non-tautological assertions, and lightweight single-operator mutation testing with unconditional byte-exact restoration.
 - **Closed-Loop TDD & Test Scaffolding (`--audit-tdd`, `--scaffold-test`):** Audits production modules for paired unit tests (`test_*.py`, `*.test.ts`) and scaffolds deterministic `unittest`/`vitest` stubs for public symbols.
 - **Root Smoke Build & Playwright E2E (`--smoke-build`, `--scaffold-e2e`, `--e2e`):** Executes `npx tsc --noEmit` + `npm run build` (or native root builds) from `/` and runs headless Playwright E2E trapping `console.error`, `pageerror`, and HTTP `>= 500`, feeding failures into `.agent/verify-ledger.json`.
 - **Sandboxed Test Runner (`--test-cmd`, `--timeout`):** Filters destructive shell commands, strips sensitive env vars, enforces strict timeouts, and archives raw logs in `.agent/recovery-vault/`.
@@ -61,7 +62,8 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --snapshot
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-slop
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-clean
 
-# 3. Run full compile + TDD + root smoke build + Playwright E2E gate
+# 3. Run ub-mode gate, shadow mutation check, TDD, root smoke build & verify
+python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --ub-gate
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --audit-tdd
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --smoke-build
 python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify --audit-clean --test-cmd "bash ./scripts/validate-skills.sh"

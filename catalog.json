@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.15.0",
+    "version": "2.16.0",
     "language": "es"
   },
   "categories": [
@@ -184,13 +184,13 @@
     {
       "id": "vibe-verify-governor",
       "name": "Vibe Verify Governor",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "category": "calidad",
       "status": "active",
       "path": "skills/vibe-verify-governor",
-      "description": "Compuerta determinista de verificación runtime, cortafuegos anti-slop/secretos, auditoría Clean Code (--audit-clean: McCabe CC, CRAP < 10, DRY), disciplina TDD cerrada (--audit-tdd, --scaffold-test), Root Smoke Build (--smoke-build), Playwright E2E (--scaffold-e2e, --e2e) y circuit breaker vía .agent/verify-ledger.json.",
+      "description": "Compuerta determinista de verificación runtime, cortafuegos anti-slop/secretos, compuerta estricta ub-mode en 3 fases (--ub-gate: CRAP < 10, DRY=0, --audit-minimal-edit, --audit-assertions y mutación ligera --mutate-check), disciplina TDD cerrada (--audit-tdd, --scaffold-test), Root Smoke Build (--smoke-build), Playwright E2E (--e2e) y circuit breaker.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["verification", "circuit-breaker", "anti-slop", "tdd", "playwright-e2e", "vibecoding", "security", "rollback"],
+      "tags": ["verification", "circuit-breaker", "anti-slop", "ub-mode", "mutation-testing", "tdd", "playwright-e2e", "vibecoding"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {

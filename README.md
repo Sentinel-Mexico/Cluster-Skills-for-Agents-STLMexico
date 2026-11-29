@@ -1,6 +1,6 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.15.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.16.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -46,7 +46,7 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 | [`theme-style-governor`](skills/theme-style-governor/README.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.1.0` | Universal visual architecture (`styles/` or `themes/`), OS-adaptive `light`/`dark` parity, WCAG AA contrast, zero-hardcoding & responsive scanners, and 60fps Zero-CLS motion (`--scan-motion`). |
 | [`token-economy-governor`](skills/token-economy-governor/README.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.4.0` | Bidirectional token governor for incremental DSM topology maps, persistent AST CodeLedger & `--read-symbol`, SHA-256 quarantined script delegation, `--handoff`/`--resume`, and `--turn-summary`. |
 | [`version-sync`](skills/version-sync/README.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.0.0` | Universal version synchronizer and drift auditor reading `.agent/semver-ledger.json` while shielding historical changelogs and lockfiles. |
-| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.2.0` | Runtime verification gate, anti-slop firewall, Clean Code CC/CRAP < 10 (`--audit-clean`), TDD (`--audit-tdd`), root smoke build (`--smoke-build`), Playwright E2E (`--e2e`), and circuit breaker. |
+| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.3.0` | Runtime verification gate, anti-slop firewall, strict `ub-mode` (`--ub-gate`, `CRAP < 10`, `--mutate-check`, `--audit-minimal-edit`, `--audit-assertions`), TDD (`--audit-tdd`), `--smoke-build`, Playwright E2E, and circuit breaker. |
 
 ---
 

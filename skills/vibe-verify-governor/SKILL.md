@@ -1,11 +1,11 @@
 ---
 name: vibe-verify-governor
-description: Deterministic runtime verification gate, anti-hallucination code firewall, circuit-breaker rollback governor, cyclomatic complexity & CRAP < 10 clean-code auditing (code-refactoring-refactor-clean / ub-mode), DRY duplication detection, contract-preserving refactoring gates, closed-loop TDD workflow enforcement (Red-Green-Refactor & unit-test pairing/scaffolding), root-deployable smoke builds, and headless Playwright E2E verification via .agent/verify-ledger.json before semver-governor or git-push-governor.
+description: Deterministic runtime verification gate, anti-hallucination firewall, circuit-breaker rollback governor, strict ub-mode 3-phase engineering discipline (CRAP < 10 gate, minimal-edit diff churn guard, anti-tautological assertion strength audit, and shadow mutation testing), DRY duplication checks, closed-loop TDD workflow enforcement, root-deployable smoke builds, and headless Playwright E2E verification via .agent/verify-ledger.json before semver-governor or git-push-governor.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.2.0"
+  version: "1.3.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/vibe-verify-governor"
   category: calidad
@@ -112,6 +112,25 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify -
 
 ---
 
+## Stage 2.7: Strict `ub-mode` Engineering Gate (`--ub-gate` & `--mutate-check`)
+
+1. **The 3-Phase `ub-mode` Protocol:**
+   - **Phase 1 — First Make it Work (Root Cause & Minimal Edit):** Identify the exact root cause, write or update the failing unit test, and apply the smallest possible localized code change (`--audit-minimal-edit` blocks unconstrained full-file rewrites where `>65%` of an existing `>100`-line file is churned).
+   - **Phase 2 — Then Make it Right (Strict `CRAP < 10` & `DRY = 0`):** Every created or modified function must achieve **`CRAP < 10`** ($\mathrm{CRAP}(m) = CC^2 \times (1 - \mathrm{cov})^3 + CC < 10$) and zero duplicated 8-line blocks (`DRY_DUPLICATE_CODE_BLOCK = 0`).
+   - **Phase 3 — Practice & Mutation Verification (`--audit-assertions` & `--mutate-check`):**
+     - Unit tests must never be hollow placeholders (`assert True`, `assert 1 == 1`, `expect(true).toBe(true)`, or zero-assertion test functions).
+     - Run lightweight shadow mutation testing on critical business logic to prove tests kill boundary/operator mutants:
+       ```bash
+       # Run complete ub-mode quality gate (Minimal Edit + Strict CRAP < 10 + DRY + Assertion Strength)
+       python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --ub-gate
+
+       # Run lightweight shadow mutation test against a target file and test command
+       python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . \
+         --mutate-check src/domain/service.py --test-cmd "pytest -q"
+       ```
+
+---
+
 ## Stage 3: Circuit Breaker & Failure Recovery Protocol
 
 Inspect the JSON output from `verify_engine.py`:
@@ -148,6 +167,10 @@ The circuit breaker trips automatically when the same `error_fingerprint` fails 
 | `verify_engine.py --root . --snapshot "<label>"` | Create a non-destructive Git shadow checkpoint before edits |
 | `verify_engine.py --root . --audit-slop` | Run only the anti-truncation, conflict, debugger, and secret firewall |
 | `verify_engine.py --root . --audit-clean` | Run McCabe CC, CRAP < 10, dead-code, nesting, and DRY duplication audit |
+| `verify_engine.py --root . --audit-minimal-edit` | Detect unconstrained full-file rewrites (`>65%` churn on `>100`-line files) |
+| `verify_engine.py --root . --audit-assertions` | Audit tests for zero-assertion specs and tautologies (`assert True`, `1 == 1`) |
+| `verify_engine.py --root . --ub-gate` | Execute strict 3-phase `ub-mode` gate (`CRAP < 10`, `DRY = 0`, minimal edit, assertions) |
+| `verify_engine.py --root . --mutate-check <f> --test-cmd "<c>"` | Run shadow mutation test flipping operators & restoring exact bytes |
 | `verify_engine.py --root . --audit-tdd` | Verify paired unit test files and public symbol coverage (`TDD_PAIRING_GAP`) |
 | `verify_engine.py --root . --scaffold-test <file>` | Auto-generate deterministic `unittest`/`vitest` stub for a source module |
 | `verify_engine.py --root . --smoke-build` | Execute root-deployable smoke build (`tsc --noEmit` + `npm run build` / native) |

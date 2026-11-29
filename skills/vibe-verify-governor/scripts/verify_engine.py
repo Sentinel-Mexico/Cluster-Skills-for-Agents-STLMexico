@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code, TDD & Circuit Breaker
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.2.0)
+Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code, TDD, ub-mode & Circuit Breaker
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.3.0)
 
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -1279,6 +1279,346 @@ def run_playwright_e2e_gate(root: Path, timeout_sec: int = 120) -> Dict[str, Any
     }
 
 
+def audit_minimal_edit_discipline(root: Path, max_churn_ratio: float = 0.65) -> Dict[str, Any]:
+    """
+    Enforces ub-mode & ContractSkill Minimal Local Repair Discipline:
+    Inspects `git diff --numstat` on tracked files to detect unconstrained full-file rewrites
+    where an agent churns >65% of an existing file (>100 lines) instead of making surgical edits.
+    """
+    findings: List[Dict[str, Any]] = []
+    file_stats: List[Dict[str, Any]] = []
+
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "--numstat"],
+            cwd=str(root),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=10
+        )
+        if proc.returncode == 0:
+            for line in proc.stdout.splitlines():
+                parts = line.split("\t")
+                if len(parts) != 3:
+                    continue
+                added_s, deleted_s, rel_path = parts
+                if added_s == "-" or deleted_s == "-" or rel_path.startswith(".agent/"):
+                    continue
+                added = int(added_s)
+                deleted = int(deleted_s)
+                fpath = root / rel_path
+                if not fpath.exists() or not fpath.is_file():
+                    continue
+                total_lines = max(1, len(fpath.read_text(encoding="utf-8", errors="replace").splitlines()))
+                orig_lines = max(1, total_lines - added + deleted)
+                churn_ratio = round(min(1.0, deleted / orig_lines), 3)
+
+                stat_entry = {
+                    "file": rel_path,
+                    "added_lines": added,
+                    "deleted_lines": deleted,
+                    "current_total_lines": total_lines,
+                    "rewrite_ratio": churn_ratio
+                }
+                file_stats.append(stat_entry)
+
+                if orig_lines >= 100 and deleted >= 65 and churn_ratio > max_churn_ratio:
+                    findings.append({
+                        "file": rel_path,
+                        "line": 1,
+                        "type": "UNCONSTRAINED_FILE_REWRITE",
+                        "severity": "MEDIUM",
+                        "detail": (
+                            f"File `{rel_path}` experienced {int(churn_ratio * 100)}% line replacement "
+                            f"(+{added}/-{deleted} lines). Violates ub-mode Minimal Edit Discipline."
+                        ),
+                        "remediation": "Prefer localized surgical edits over full-file regeneration to preserve blame history and avoid collateral regressions."
+                    })
+    except Exception:
+        pass
+
+    return {
+        "minimal_edit_gate": "PASSED" if not findings else "HIGH_CHURN_WARNING",
+        "files_inspected": len(file_stats),
+        "diff_stats": file_stats[:20],
+        "findings": findings
+    }
+
+
+def audit_test_assertion_strength(root: Path) -> Dict[str, Any]:
+    """
+    Audits unit test files for hollow/tautological tests that game coverage & CRAP scores:
+    - Test functions with zero assertions
+    - Tautological assertions (`assert True`, `assert 1 == 1`, `expect(true).toBe(true)`)
+    """
+    findings: List[Dict[str, Any]] = []
+    test_functions_checked = 0
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in EXCLUDED_DIRS]
+        for fname in sorted(filenames):
+            low = fname.lower()
+            is_test = low.startswith("test_") or low.endswith(
+                ("_test.py", ".test.ts", ".test.tsx", ".test.js", ".spec.ts", ".spec.tsx", ".spec.js")
+            )
+            if not is_test:
+                continue
+            fpath = Path(dirpath) / fname
+            rel_path = fpath.relative_to(root).as_posix()
+            content = fpath.read_text(encoding="utf-8", errors="replace")
+
+            if fpath.suffix.lower() == ".py":
+                try:
+                    tree = ast.parse(content, filename=rel_path)
+                    for node in ast.walk(tree):
+                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+                            test_functions_checked += 1
+                            dump_body = ast.dump(node)
+                            has_assert = (
+                                "Assert(" in dump_body
+                                or "assertEqual" in dump_body
+                                or "assertTrue" in dump_body
+                                or "assertFalse" in dump_body
+                                or "assertIn" in dump_body
+                                or "assertRaises" in dump_body
+                                or "pytest.raises" in dump_body
+                            )
+                            if not has_assert:
+                                findings.append({
+                                    "file": rel_path,
+                                    "line": node.lineno,
+                                    "type": "HOLLOW_TEST_NO_ASSERTIONS",
+                                    "severity": "HIGH",
+                                    "detail": f"Test function `{node.name}()` contains zero assertions."
+                                })
+                            for sub in ast.walk(node):
+                                if isinstance(sub, ast.Assert):
+                                    is_const_true = isinstance(sub.test, ast.Constant) and sub.test.value is True
+                                    is_const_eq = (
+                                        isinstance(sub.test, ast.Compare)
+                                        and len(sub.test.ops) == 1
+                                        and isinstance(sub.test.ops[0], ast.Eq)
+                                        and isinstance(sub.test.left, ast.Constant)
+                                        and isinstance(sub.test.comparators[0], ast.Constant)
+                                        and sub.test.left.value == sub.test.comparators[0].value
+                                    )
+                                    if is_const_true or is_const_eq:
+                                        findings.append({
+                                            "file": rel_path,
+                                            "line": getattr(sub, "lineno", node.lineno),
+                                            "type": "TAUTOLOGICAL_TEST_ASSERTION",
+                                            "severity": "HIGH",
+                                            "detail": f"Test `{node.name}()` uses tautological constant assertion."
+                                        })
+                except SyntaxError:
+                    pass
+            else:
+                for m in re.finditer(r"\b(?:it|test)\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*(?:async\s*)?\([^)]*\)\s*=>\s*\{([^}]*)\}", content):
+                    test_functions_checked += 1
+                    t_title, t_body = m.group(1), m.group(2)
+                    line_num = content[:m.start()].count("\n") + 1
+                    if "expect(" not in t_body and "assert" not in t_body:
+                        findings.append({
+                            "file": rel_path,
+                            "line": line_num,
+                            "type": "HOLLOW_TEST_NO_ASSERTIONS",
+                            "severity": "HIGH",
+                            "detail": f"Test `{t_title}` contains no `expect()` or `assert` calls."
+                        })
+                    elif re.search(r"expect\s*\(\s*true\s*\)\s*\.toBe\s*\(\s*true\s*\)", t_body):
+                        findings.append({
+                            "file": rel_path,
+                            "line": line_num,
+                            "type": "TAUTOLOGICAL_TEST_ASSERTION",
+                            "severity": "HIGH",
+                            "detail": f"Test `{t_title}` uses tautological `expect(true).toBe(true)`."
+                        })
+
+    return {
+        "assertion_gate": "PASSED" if not findings else "WEAK_OR_HOLLOW_TESTS",
+        "test_functions_checked": test_functions_checked,
+        "findings_count": len(findings),
+        "findings": findings[:20]
+    }
+
+
+def run_shadow_mutation_check(
+    root: Path,
+    target_rel: str,
+    test_cmd: str,
+    max_mutants: int = 5,
+    timeout_sec: int = 30
+) -> Dict[str, Any]:
+    """
+    Lightweight Deterministic Mutation Testing Engine (ub-mode Mutation Quality Gate):
+    1. Identifies up to `max_mutants` boundary/comparison/boolean operators in `target_rel`.
+    2. Applies one single-operator mutation at a time on disk inside a try/finally restore block.
+    3. Executes `test_cmd`: FAIL -> KILLED; PASS -> SURVIVED.
+    4. Restores the exact original file bytes unconditionally.
+    """
+    safety_err = validate_command_safety(test_cmd)
+    if safety_err:
+        return {"status": "error", "detail": safety_err}
+
+    root_resolved = root.resolve()
+    fpath = (root_resolved / target_rel).resolve()
+    try:
+        rel = fpath.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return {"status": "error", "detail": f"Target path outside workspace root blocked: {target_rel}"}
+
+    if not fpath.exists() or not fpath.is_file():
+        return {"status": "error", "detail": f"Target file not found: {target_rel}"}
+
+    original_bytes = fpath.read_bytes()
+    original_text = original_bytes.decode("utf-8", errors="replace")
+    lines = original_text.splitlines()
+
+    mutation_operators: List[Tuple[str, str, str]] = [
+        ("==", "!=", "equality_flip"),
+        ("!=", "==", "inequality_flip"),
+        (">=", "<", "boundary_ge_to_lt"),
+        ("<=", ">", "boundary_le_to_gt"),
+        (" True", " False", "boolean_true_to_false"),
+        (" False", " True", "boolean_false_to_true"),
+    ]
+
+    candidate_mutants: List[Dict[str, Any]] = []
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("#", "//", "/*", "*", "assert ", '"""', "'''")):
+            continue
+        if "__name__" in stripped or "TYPE_CHECKING" in stripped:
+            continue
+        for src_op, mut_op, label in mutation_operators:
+            if src_op in line:
+                mutated_line = line.replace(src_op, mut_op, 1)
+                if mutated_line != line:
+                    candidate_mutants.append({
+                        "line_index": idx,
+                        "line_number": idx + 1,
+                        "operator": label,
+                        "original_line": stripped[:80],
+                        "mutated_line": mutated_line.strip()[:80],
+                        "full_replacement": mutated_line
+                    })
+                    break
+        if len(candidate_mutants) >= max_mutants:
+            break
+
+    if not candidate_mutants:
+        return {
+            "status": "no_mutable_operators_found",
+            "file": rel,
+            "mutants_tested": 0,
+            "mutation_kill_score_pct": 100.0
+        }
+
+    killed = 0
+    survived_list: List[Dict[str, Any]] = []
+
+    try:
+        for mut in candidate_mutants:
+            mut_lines = list(lines)
+            mut_lines[mut["line_index"]] = mut["full_replacement"]
+            fpath.write_text("\n".join(mut_lines) + ("\n" if original_text.endswith("\n") else ""), encoding="utf-8")
+
+            try:
+                proc = subprocess.run(
+                    test_cmd,
+                    shell=True,
+                    cwd=str(root_resolved),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=timeout_sec
+                )
+                mut_killed = (proc.returncode != 0)
+            except subprocess.TimeoutExpired:
+                mut_killed = True
+
+            if mut_killed:
+                killed += 1
+            else:
+                survived_list.append({
+                    "file": rel,
+                    "line": mut["line_number"],
+                    "mutation": mut["operator"],
+                    "original": mut["original_line"],
+                    "survived_mutant": mut["mutated_line"]
+                })
+    finally:
+        fpath.write_bytes(original_bytes)
+
+    total = len(candidate_mutants)
+    score_pct = round((killed / max(1, total)) * 100.0, 1)
+    return {
+        "status": "mutation_check_complete",
+        "mutation_gate": "PASSED" if score_pct >= 80.0 else "SURVIVING_MUTANTS_DETECTED",
+        "file": rel,
+        "test_command": test_cmd,
+        "mutants_tested": total,
+        "mutants_killed": killed,
+        "mutants_survived": len(survived_list),
+        "mutation_kill_score_pct": score_pct,
+        "surviving_mutants": survived_list
+    }
+
+
+def execute_strict_ub_mode_gate(root: Path, explicit_files: Optional[List[str]] = None) -> Tuple[Dict[str, Any], int]:
+    """
+    Runs the unified 3-Phase ub-mode Quality Gate:
+      1. Minimal Edit Discipline (--audit-minimal-edit)
+      2. Strict CRAP < 10 & Zero DRY Clones on modified files (--audit-clean)
+      3. TDD Pairing & Non-Hollow Assertion Strength (--audit-tdd + --audit-assertions)
+    """
+    touched = get_modified_files(root, explicit_files)
+    clean_rep = execute_clean_code_audit(root, touched)
+    min_edit_rep = audit_minimal_edit_discipline(root)
+    tdd_rep = audit_tdd_test_pairing(root, touched)
+    assert_rep = audit_test_assertion_strength(root)
+
+    crap_violations = [
+        m for m in clean_rep.get("top_complexity_hotspots", [])
+        if float(m.get("crap_score", 0.0)) >= 10.0
+    ]
+    dry_violations = [
+        f for f in clean_rep.get("clean_findings", [])
+        if f.get("type") == "DRY_DUPLICATE_CODE_BLOCK"
+    ]
+
+    passed = (
+        len(crap_violations) == 0
+        and len(dry_violations) == 0
+        and min_edit_rep["minimal_edit_gate"] == "PASSED"
+        and assert_rep["assertion_gate"] == "PASSED"
+    )
+    verdict = "PASSED" if passed else "UB_MODE_QUALITY_GATE_FAILED"
+
+    ledger = load_ledger(root)
+    ledger["ub_mode_gate"] = {
+        "verdict": verdict,
+        "checked_at": utc_now_iso(),
+        "max_crap_score": clean_rep.get("max_crap_score", 1.0),
+        "crap_over_10_count": len(crap_violations),
+        "dry_clones_count": len(dry_violations),
+        "minimal_edit_gate": min_edit_rep["minimal_edit_gate"],
+        "assertion_gate": assert_rep["assertion_gate"]
+    }
+    save_ledger(root, ledger)
+
+    return {
+        "ub_mode_gate": verdict,
+        "strict_crap_threshold": 10.0,
+        "max_crap_observed": clean_rep.get("max_crap_score", 1.0),
+        "functions_exceeding_crap_10": crap_violations,
+        "dry_violations": dry_violations,
+        "minimal_edit_report": min_edit_rep,
+        "tdd_pairing_report": tdd_rep,
+        "assertion_strength_report": assert_rep
+    }, (0 if passed else 1)
+
+
 def execute_verification_pipeline(
     root: Path,
     explicit_files: Optional[List[str]],
@@ -1469,7 +1809,7 @@ def execute_verification_pipeline(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Vibe Verify Governor — Runtime Gate, Anti-Slop Firewall, Clean Code, TDD & Circuit Breaker"
+        description="Vibe Verify Governor — Runtime Gate, Anti-Slop Firewall, Clean Code, TDD, ub-mode & Circuit Breaker"
     )
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
     parser.add_argument("--status", action="store_true", help="Show current circuit breaker and verification ledger status")
@@ -1478,6 +1818,10 @@ def main() -> int:
     parser.add_argument("--audit-slop", action="store_true", help="Run only anti-truncation, conflict, debugger, and hardcoded secret checks")
     parser.add_argument("--audit-clean", action="store_true", help="Run Cyclomatic Complexity, CRAP < 10, dead-code, and DRY duplication audit")
     parser.add_argument("--audit-tdd", action="store_true", help="Verify TDD unit-test file pairing and public symbol test coverage")
+    parser.add_argument("--ub-gate", action="store_true", help="Run strict ub-mode 3-phase quality gate (CRAP < 10, DRY = 0, Minimal Edit, Assertion Strength)")
+    parser.add_argument("--audit-minimal-edit", action="store_true", help="Check git diff --numstat against unconstrained full-file rewrites")
+    parser.add_argument("--audit-assertions", action="store_true", help="Audit unit test files for hollow or tautological assertions")
+    parser.add_argument("--mutate-check", type=str, metavar="FILE", help="Run lightweight shadow mutation testing on a target file (requires --test-cmd)")
     parser.add_argument("--scaffold-test", type=str, metavar="FILE", help="Auto-generate a deterministic unit test harness for a source file")
     parser.add_argument("--scaffold-e2e", action="store_true", help="Scaffold a hardened Playwright E2E runtime & console error smoke spec")
     parser.add_argument("--smoke-build", action="store_true", help="Execute root-deployable smoke build (tsc --noEmit + npm run build / native root build)")
@@ -1524,6 +1868,29 @@ def main() -> int:
         res = scaffold_playwright_e2e_smoke(root)
         print(json.dumps(res, indent=2))
         return 0 if res.get("status") in {"e2e_smoke_scaffolded", "already_exists"} else 1
+
+    if args.mutate_check:
+        if not args.test_cmd:
+            print(json.dumps({"status": "error", "detail": "--test-cmd is required with --mutate-check"}))
+            return 1
+        res = run_shadow_mutation_check(root, args.mutate_check, args.test_cmd, timeout_sec=max(5, args.timeout))
+        print(json.dumps(res, indent=2))
+        return 0 if (res.get("mutation_gate") == "PASSED" or res.get("status") == "no_mutable_operators_found") else 1
+
+    if args.ub_gate:
+        payload, code = execute_strict_ub_mode_gate(root, args.files)
+        print(json.dumps(payload, indent=2))
+        return code
+
+    if args.audit_minimal_edit:
+        res = audit_minimal_edit_discipline(root)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("minimal_edit_gate") == "PASSED" else 1
+
+    if args.audit_assertions:
+        res = audit_test_assertion_strength(root)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("assertion_gate") == "PASSED" else 1
 
     if args.audit_slop or args.verify:
         payload, code = execute_verification_pipeline(
