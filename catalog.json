@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "language": "es"
   },
   "categories": [
@@ -203,6 +203,18 @@
       "description": "Auditor determinista de seguridad y rendimiento con cobertura aditiva (.agent/sec-perf-ledger.json), caza OWASP/CWE/AI-LLM y cuellos de botella de recursos, validación adversarial tri-estado (confirmed, needs_validation, rejected), preservación estética UX y compuerta de aprobación humana antes de parchar.",
       "authors": ["Sentinel Mexico"],
       "tags": ["security", "performance", "owasp", "cwe", "adversarial-audit", "resource-exhaustion"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "backend-core-governor",
+      "name": "Backend Core Governor",
+      "version": "1.0.0",
+      "category": "arquitectura",
+      "status": "active",
+      "path": "skills/backend-core-governor",
+      "description": "Gobernador determinista del núcleo backend, capa de datos/ORM/migraciones, paridad 100% de variables de entorno contra .env.example, frontera cliente/servidor, purga de mocks de vibecoding y resiliencia de servicios, exportando .agent/backend-ledger.json para handshake con constructores API, MCP y CLI.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["backend", "env-parity", "data-layer", "orm", "migrations", "anti-mock", "resilience"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

@@ -1,6 +1,6 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.2.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.3.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -27,11 +27,12 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 - **Machine-Readable Registry:** All skills and categories are tracked in [`catalog.json`](catalog.json), validated against [`catalog.schema.json`](catalog.schema.json), and indexed in [`skills/README.md`](skills/README.md).
 - **24-Hour Update Check Gate:** Governance skills include deterministic `check_update.py` runners with local caching and silent offline fallbacks.
 - **Cross-Platform Deployment:** [`scripts/install-skill.sh`](scripts/install-skill.sh) deploys skills via symlink or copy across 40+ provider targets with automatic `.agents/skills/` deduplication.
-- **Canonical Skills Catalog (12 Active Skills):**
+- **Canonical Skills Catalog (13 Active Skills):**
 
 | Skill | Category | Version | Purpose |
 | :--- | :--- | :--- | :--- |
 | [`artisan-web-design`](skills/artisan-web-design/README.md) ([SKILL](skills/artisan-web-design/SKILL.md)) | `diseno` | `1.0.0` | Anti-AI-slop web design, 18 curated archetypes, OKLCH/modern web platform APIs, 19-signal firewall, and deterministic `--lint` engine. |
+| [`backend-core-governor`](skills/backend-core-governor/README.md) ([SKILL](skills/backend-core-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Backend core governor for 100% `.env.example` parity, client-secret boundary, ORM/SQL safety, anti-mock purge, and `.agent/backend-ledger.json` handshake. |
 | [`git-push-governor`](skills/git-push-governor/README.md) ([SKILL](skills/git-push-governor/SKILL.md)) | `gobernanza` | `2.0.0` | Interactive Git push coordinator and idempotent dual-changelog synchronizer linked to `.agent/semver-ledger.json`. |
 | [`i18n-governor`](skills/i18n-governor/README.md) ([SKILL](skills/i18n-governor/SKILL.md)) | `localizacion` | `2.0.0` | Universal i18n governor with 51-language catalog, `/locale/` normalization, `--scan-hardcoded`, and 100% parity auditing. |
 | [`project-architect-governor`](skills/project-architect-governor/README.md) ([SKILL](skills/project-architect-governor/SKILL.md)) | `arquitectura` | `2.0.0` | Multi-device project architect and `grill-me` decision-tree interviewer (`new`/`adaptation`/`integration`, 6 templates, 5 device overlays, automatic `i18n-governor` & `theme-style-governor` handshake). |
@@ -51,7 +52,7 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 ```mermaid
 flowchart TD
     Agent["AI Coding Agent (Antigravity / Claude Code / Cursor)"] --> TokenGov["token-economy-governor (DSM Topology & Vault)"]
-    TokenGov --> Domain["Domain Skills (artisan-web-design / seo-aeo-geo / i18n)"]
+    TokenGov --> Domain["Domain Skills (artisan-web-design / backend-core / seo-aeo-geo / i18n)"]
     Domain --> Verify["vibe-verify-governor (Runtime Gate & Circuit Breaker)"]
     Domain --> SecPerf["sec-perf-governor (Additive Security & Perf Audit)"]
     Verify --> Semver["semver-governor (.agent/semver-ledger.json)"]
@@ -78,6 +79,7 @@ Cluster-Skills-for-Agents-STLMexico/
 │   └── validate-skills.sh
 ├── skills/
 │   ├── artisan-web-design/
+│   ├── backend-core-governor/
 │   ├── git-push-governor/
 │   ├── i18n-governor/
 │   ├── project-architect-governor/

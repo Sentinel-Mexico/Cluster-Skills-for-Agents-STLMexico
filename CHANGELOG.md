@@ -5,6 +5,15 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.3.0] - 2026-11-29
+
+### Añadido
+- Integración de la skill oficial `backend-core-governor` (`v1.0.0`) en `skills/backend-core-governor/` (`backend_engine.py`, `check_update.py`, `REFERENCE.md` y documentación bilingüe `README.md`/`README.es.md`) para auditar paridad 100% contra `.env.example` (`--audit-env`, `--sync-env-example`), bloquear secretos en prefijos públicos de cliente, purgar mocks temporales de vibecoding (`--audit-mocks`), validar migraciones/DDL y resiliencia HTTP por AST Python (`--audit-data`), y exportar `.agent/backend-ledger.json` para handshake con constructores API, MCP y CLI.
+
+### Cambiado
+- Actualización del catálogo maestro en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md` de `12` a `13` skills activas, incorporando `backend-core` dentro del nodo de Domain Skills en el diagrama Mermaid.
+- Bump SemVer `minor` de `2.2.0` a `2.3.0` en `package.json`, `version.txt`, `catalog.json` (`cluster.version`) y badges principales de `README.md` / `README.es.md`.
+
 ## [2.2.0] - 2026-11-29
 
 ### Añadido

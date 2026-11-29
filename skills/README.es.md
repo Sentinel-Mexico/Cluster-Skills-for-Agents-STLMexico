@@ -6,11 +6,12 @@ Este directorio aloja las **Agent Skills** oficiales desarrolladas por el equipo
 
 ---
 
-## Skills registradas (12 Skills Activas)
+## Skills registradas (13 Skills Activas)
 
 | Skill | Categoría | Versión | Estado | Documentación | Descripción |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`artisan-web-design`](artisan-web-design/README.es.md) | `diseno` | `1.0.0` | `active` | [`SKILL.md`](artisan-web-design/SKILL.md) | Super-skill unificada de diseño web anti-AI-slop, dirección de arte, 18 arquetipos curados, APIs web modernas OKLCH, cortafuegos de 19 señales y motor `--lint`. |
+| [`backend-core-governor`](backend-core-governor/README.es.md) | `arquitectura` | `1.0.0` | `active` | [`SKILL.md`](backend-core-governor/SKILL.md) | Gobernador determinista del núcleo backend, datos/ORM, paridad `.env.example`, frontera cliente/servidor, purga anti-mocks y handshake `.agent/backend-ledger.json`. |
 | [`git-push-governor`](git-push-governor/README.es.md) | `gobernanza` | `2.0.0` | `active` | [`SKILL.md`](git-push-governor/SKILL.md) | Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (`changelog.md`/`changelog-dev.md`) conectado con `.agent/semver-ledger.json`. |
 | [`i18n-governor`](i18n-governor/README.es.md) | `localizacion` | `2.0.0` | `active` | [`SKILL.md`](i18n-governor/SKILL.md) | Gobernador universal i18n con idioma maestro + 51 idiomas, estandarización en `/locale/`, escáner `--scan-hardcoded`, validación de placeholders y paridad del 100%. |
 | [`project-architect-governor`](project-architect-governor/README.es.md) | `arquitectura` | `2.0.0` | `active` | [`SKILL.md`](project-architect-governor/SKILL.md) | Arquitecto universal multi-dispositivo y entrevistador `grill-me` por fronteras (`new`/`adaptation`/`integration`, 6 plantillas, 5 dispositivos y acoplamiento automático con `i18n-governor` y `theme-style-governor`). |
