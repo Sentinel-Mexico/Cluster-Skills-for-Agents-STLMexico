@@ -5,6 +5,17 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.12.0] - 2026-11-29
+
+### Agregado
+- **`theme-style-governor` (`2.0.0` → `2.1.0`)**: Escudo de fluidez UX a 60fps y Zero-CLS 100% agnóstico a librería UI y dirección estética (sin imponer Material Design ni lenguajes visuales fijos):
+  - **Tokens de Física 60fps y Escudo Anti-Glitch (`tokens/motion-elevation.json` & `utilities/animations.css`)**: Añadidos tokens universales (`duration.smooth: 280ms`, `duration.slow: 350ms`, `easing.out`, `easing.in`, `scale.press: 0.97`, `scale.hover_subtle: 1.015`) y utilidades regeneradas en cada `--compile` (`.gpu-layer`, `.motion-enter` con `@starting-style`, respuesta táctil `.btn:active`/`.press-scale:active`, `.skeleton-box` + `@keyframes sentinel-shimmer` con `contain: layout paint` y `@media (prefers-reduced-motion: reduce)`).
+  - **Escáner Determinista 60fps (`--scan-motion`, integrado en `--audit`)**: Detecta `transition_all_glitch`, `non_compositor_layout_animation`, `sluggish_transition_duration`, `robotic_linear_spatial_easing` y `unreserved_image_cls_pop_in`.
+
+### Cambiado
+- **Especificación, presets y documentación bilingüe de `theme-style-governor`**: Incorporado el Invariante 6 en `SKILL.md`, secciones 4 y 5 en `references/REFERENCE.md`, versión `"2.1.0"` en `assets/themes-presets.json`, `scripts/check_update.py`, `catalog.json`, `skills/theme-style-governor/README.md`, `skills/theme-style-governor/README.es.md`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md`.
+- **Versión del cluster (`2.11.0` → `2.12.0`)**: Bump SemVer `minor` aplicado en `package.json`, `version.txt`, `catalog.json` y badges raíz.
+
 ## [2.11.0] - 2026-11-29
 
 ### Agregado

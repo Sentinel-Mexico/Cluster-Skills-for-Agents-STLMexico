@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.11.0",
+    "version": "2.12.0",
     "language": "es"
   },
   "categories": [
@@ -160,13 +160,13 @@
     {
       "id": "theme-style-governor",
       "name": "Universal Theme, Style & Responsive Governor",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "diseno",
       "status": "active",
       "path": "skills/theme-style-governor",
-      "description": "Gobernador universal de arquitectura visual, tokens W3C, temas light/dark con detección automática del SO (system por defecto) y blindaje 100% responsivo (layouts/responsive.css, --scan-responsive, --scan-hardcoded, contraste WCAG AA y compilador --compile).",
+      "description": "Gobernador universal de arquitectura visual, tokens W3C, temas light/dark con detección automática del SO (system por defecto), blindaje 100% responsivo (layouts/responsive.css, --scan-responsive, --scan-hardcoded, contraste WCAG AA) y fluidez UX a 60fps agnóstica a librería/estética (--scan-motion, Zero-CLS, utilities/animations.css).",
       "authors": ["Sentinel Mexico"],
-      "tags": ["design-tokens", "light-dark", "os-theme", "responsive", "wcag", "css-layers"],
+      "tags": ["design-tokens", "light-dark", "os-theme", "responsive", "60fps-motion", "zero-cls", "wcag", "css-layers"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {

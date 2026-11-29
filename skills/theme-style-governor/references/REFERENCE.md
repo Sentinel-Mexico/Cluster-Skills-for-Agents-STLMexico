@@ -1,4 +1,4 @@
-# Universal Theme, Style & 100% Responsive Architecture Governor (v2.0.0) — Technical Reference
+# Universal Theme, Style, 100% Responsive & 60fps Motion Governor (v2.1.0) — Technical Reference
 
 ## 1. Master Folder Options (`styles` vs `themes`) & 7-Subfolder Architecture
 
@@ -42,3 +42,29 @@ The user chooses strictly between **`/styles/`** or **`/themes/`** as the master
 | `horizontal_overflow_100vw` | `width: 100vw` / `w-screen` | Use `width: 100%` with `overflow-x: clip` on `html, body` |
 | `unwrapped_table_overflow` | `<table>` without scrollable container | Wrap inside `<div class="table-responsive">` |
 | `fixed_pixel_heading_fontsize` | `font-size: 32px` (`>= 20px`) | Use fluid `var(--font-size-xl)` / `var(--font-size-hero)` or `clamp()` |
+
+---
+
+## 4. Deterministic 60fps Motion & Anti-Glitch Scanner Rules (`--scan-motion`)
+
+> **UI-Library & Aesthetic-Agnostic:** These rules never dictate colors, shapes, or brand aesthetics (no Material Design lock-in); they strictly enforce 60fps compositor physics and Zero-CLS visual stability.
+
+| Violation Code | What It Detects | Required Fix |
+| :--- | :--- | :--- |
+| `transition_all_glitch` | `transition: all` or Tailwind `transition-all` | Declare explicit GPU properties: `transition: transform var(--duration-fast) var(--easing-out), opacity var(--duration-fast) var(--easing-out)` |
+| `non_compositor_layout_animation` | Transitions animating `width`, `height`, `top`, `left`, `right`, `bottom`, `margin`, or `padding` | Animate GPU compositor properties (`transform: translate3d/scale`, `opacity`) instead of main-thread reflow |
+| `sluggish_transition_duration` | Transition durations `>= 400ms` / `>= 0.5s` on interactive UI | Keep micro-interactions snappy (`<300ms`–`350ms`) with `var(--duration-fast)` (`150ms`) or `var(--duration-normal)` (`220ms`) |
+| `robotic_linear_spatial_easing` | Spatial `transform` transitions using `linear` easing | Use deceleration curves from `tokens/motion-elevation.json`: `var(--easing-out)` or `var(--easing-standard)` |
+| `unreserved_image_cls_pop_in` | `<img>` tags lacking explicit `width`+`height` or `aspect-ratio` (`aspect-*`) | Reserve slot geometry via `width` + `height` attributes or CSS `aspect-ratio` to eliminate CLS layout jumps |
+
+---
+
+## 5. Aesthetic-Agnostic 60fps Shield Classes (`utilities/animations.css`)
+
+| Selector / Rule | Purpose | Token Customization Hook |
+| :--- | :--- | :--- |
+| `.gpu-layer`, `.motion-enter`, `.btn`, `.surface-card`, `.surface-elevated`, `dialog.modal-surface` | Compositor layer promotion (`translateZ(0)`, `backface-visibility: hidden`) eliminating repaint flicker | Works with any UI library |
+| `.motion-enter` + `@starting-style` | Smooth opacity + micro-translation mount entry preventing DOM hydration pop-in | `--duration-normal`, `--duration-smooth`, `--easing-out` |
+| `.btn:active`, `.press-scale:active`, `[role="button"]:active` | Instant tactile press response | `--scale-press` (`0.97`), `--duration-instant` (`75ms`) |
+| `.skeleton-box` + `@keyframes sentinel-shimmer` | Zero-CLS async placeholder container (`contain: layout paint`) | `--surface-card`, `--radius-md`, `--border-subtle`, `--easing-in-out` |
+| `@media (prefers-reduced-motion: reduce)` | Mandatory accessibility kill-switch for animations, transitions, and shimmer | Automatic |

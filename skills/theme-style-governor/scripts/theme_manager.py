@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Deterministic Universal Theme, Style & 100% Responsive Architecture Governor (v2.0.0).
+Deterministic Universal Theme, Style & 100% Responsive Architecture Governor (v2.1.0).
 Strictly governs 'light' and 'dark' themes with automatic OS/Browser preference detection ('system' default)
 until manual user override, inside a user-selected '/styles/' or '/themes/' master directory,
-and enforces 100% responsive mobile/tablet/desktop compliance.
+and enforces 100% responsive mobile/tablet/desktop compliance plus library/aesthetic-agnostic 60fps UX motion polish.
 
 Subsystems:
 1. Interactive Folder ('styles' | 'themes') & Light/Dark Configurator (--configure)
-2. 7-Subfolder Visual Architecture Scaffolder + layouts/responsive.css
+2. 7-Subfolder Visual Architecture Scaffolder + layouts/responsive.css & utilities/animations.css (60fps Shield)
 3. 100% Light/Dark Token Parity & WCAG 2.1 Contrast Ratio Auditor (--audit)
 4. Zero-Hardcoded Visuals Source Scanner (--scan-hardcoded)
 5. 100% Responsive & Mobile-First Compliance Scanner (--scan-responsive, integrated into --audit)
 6. Stray Stylesheet Normalizer (--normalize-dirs)
 7. OS-First Auto-Theme CSS & Runtime Switcher Compiler (--compile)
+8. Aesthetic-Agnostic 60fps UX Motion & Anti-Glitch Scanner (--scan-motion, integrated into --audit)
 """
 import argparse
 import json
@@ -136,15 +137,22 @@ DEFAULT_TOKENS_FILES: Dict[str, Dict[str, Any]] = {
     },
     "motion-elevation.json": {
         "duration": {
-            "instant": "80ms",
-            "fast": "160ms",
-            "normal": "240ms",
-            "slow": "400ms"
+            "instant": "75ms",
+            "fast": "150ms",
+            "normal": "220ms",
+            "smooth": "280ms",
+            "slow": "350ms"
         },
         "easing": {
             "standard": "cubic-bezier(0.22, 1, 0.36, 1)",
+            "out": "cubic-bezier(0.16, 1, 0.3, 1)",
+            "in": "cubic-bezier(0.32, 0, 0.67, 0)",
             "in_out": "cubic-bezier(0.4, 0, 0.2, 1)",
             "spring": "cubic-bezier(0.34, 1.56, 0.64, 1)"
+        },
+        "scale": {
+            "press": "0.97",
+            "hover_subtle": "1.015"
         },
         "shadow": {
             "sm": "0 1px 2px 0 rgba(0, 0, 0, 0.08)",
@@ -162,7 +170,7 @@ def load_themes_presets() -> Dict[str, Any]:
             return json.loads(cpath.read_text(encoding="utf-8"))
         except Exception:
             pass
-    return {"version": "2.0.0", "supported_modes": ["light", "dark"], "themes": {}}
+    return {"version": "2.1.0", "supported_modes": ["light", "dark"], "themes": {}}
 
 
 def get_config_path(root: Path) -> Path:
@@ -529,9 +537,63 @@ def compile_domain_styles(
             "}\n"
         ),
         "utilities/animations.css": (
+            "/* 60FPS UX MOTION & ANTI-GLITCH SHIELD (AESTHETIC-AGNOSTIC) — theme-style-governor v2.1.0 */\n"
             "@layer utilities {\n"
+            "  /* 1. GPU Compositor Layer Isolation (Prevents Repaint Flickering & Subpixel Jitter) */\n"
+            "  .gpu-layer, .motion-enter, .btn, .surface-card, .surface-elevated, dialog.modal-surface {\n"
+            "    backface-visibility: hidden;\n"
+            "    -webkit-backface-visibility: hidden;\n"
+            "    transform: translateZ(0);\n"
+            "  }\n\n"
+            "  /* 2. Staged DOM Entry Shield (Prevents Spontaneous Pop-In on Mount / Hydration) */\n"
+            "  .motion-enter {\n"
+            "    opacity: 1;\n"
+            "    transform: translate3d(0, 0, 0) scale(1);\n"
+            "    transition:\n"
+            "      opacity var(--duration-normal, 220ms) var(--easing-out, cubic-bezier(0.16, 1, 0.3, 1)),\n"
+            "      transform var(--duration-smooth, 280ms) var(--easing-out, cubic-bezier(0.16, 1, 0.3, 1));\n"
+            "  }\n"
+            "  @starting-style {\n"
+            "    .motion-enter, dialog.modal-surface[open] {\n"
+            "      opacity: 0;\n"
+            "      transform: translate3d(0, 0.375rem, 0) scale(0.985);\n"
+            "    }\n"
+            "  }\n\n"
+            "  /* 3. Tactile 60fps Press Feedback (Adapts via --scale-press token to any UI aesthetic) */\n"
+            "  .btn:active, .press-scale:active, [role=\"button\"]:active {\n"
+            "    transform: scale(var(--scale-press, 0.97));\n"
+            "    transition-duration: var(--duration-instant, 75ms);\n"
+            "  }\n\n"
+            "  /* 4. Zero-CLS Async Skeleton & Media Slot Reservation (Prevents Layout Jumps) */\n"
+            "  .skeleton-box {\n"
+            "    position: relative;\n"
+            "    overflow: hidden;\n"
+            "    background-color: var(--surface-card);\n"
+            "    border-radius: var(--radius-md);\n"
+            "    contain: layout paint;\n"
+            "  }\n"
+            "  .skeleton-box::after {\n"
+            "    content: \"\";\n"
+            "    position: absolute;\n"
+            "    inset: 0;\n"
+            "    transform: translateX(-100%);\n"
+            "    background: linear-gradient(90deg, transparent, var(--border-subtle), transparent);\n"
+            "    animation: sentinel-shimmer 1.6s var(--easing-in-out, ease-in-out) infinite;\n"
+            "  }\n"
+            "  @keyframes sentinel-shimmer {\n"
+            "    100% { transform: translateX(100%); }\n"
+            "  }\n\n"
+            "  /* 5. Universal Accessibility Reduced-Motion Override */\n"
             "  @media (prefers-reduced-motion: reduce) {\n"
-            "    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }\n"
+            "    *, *::before, *::after {\n"
+            "      animation-duration: 0.01ms !important;\n"
+            "      animation-iteration-count: 1 !important;\n"
+            "      transition-duration: 0.01ms !important;\n"
+            "      scroll-behavior: auto !important;\n"
+            "    }\n"
+            "    .skeleton-box::after {\n"
+            "      animation: none !important;\n"
+            "    }\n"
             "  }\n"
             "}\n"
         ),
@@ -547,7 +609,7 @@ def compile_domain_styles(
 
     for rel_css, content_css in starter_css_files.items():
         cpath = style_dir / rel_css
-        if not cpath.exists() or rel_css == "layouts/responsive.css":
+        if not cpath.exists() or rel_css in {"layouts/responsive.css", "utilities/animations.css"}:
             cpath.write_text(content_css, encoding="utf-8")
             generated.append(str(cpath.relative_to(root)))
 
@@ -1153,6 +1215,136 @@ def scan_responsive_compliance(root: Path, max_findings: int = 80) -> Dict[str, 
     }
 
 
+def scan_motion_polish(root: Path, max_findings: int = 80) -> Dict[str, Any]:
+    """
+    Deterministic 60fps UX Motion & Anti-Glitch Scanner (--scan-motion).
+    Aesthetic- and UI-library-agnostic. Audits source files for 5 rendering & visual stability traps:
+    1. transition_all_glitch: 'transition: all' or Tailwind 'transition-all' (causes hydration flicker & layout thrashing).
+    2. non_compositor_layout_animation: animating CPU-bound layout properties (width, height, top, left, right, bottom, margin, padding)
+       instead of 60fps GPU compositor properties (transform, opacity).
+    3. sluggish_transition_duration: interactive UI transition durations > 400ms (500ms-2000ms or >= 0.5s).
+    4. robotic_linear_spatial_easing: using 'linear' easing on spatial transform transitions instead of natural curves.
+    5. unreserved_image_cls_pop_in: <img> tags lacking explicit width/height or aspect-ratio reservation (causes CLS layout jumps).
+    """
+    config = load_project_config(root) or {}
+    folder_name = config.get("canonical_folder_name", "styles")
+    target_exts = {".html", ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".css", ".scss"}
+
+    re_transition_all = re.compile(r"\btransition\s*:\s*all\b|\btransition-all\b")
+    re_layout_transition = re.compile(
+        r"\btransition(?:-property)?\s*:[^;{}]*\b(width|height|top|left|right|bottom|margin|padding)\b"
+    )
+    re_sluggish_ms = re.compile(
+        r"\btransition(?:-duration)?\s*:[^;{}]*\b([4-9]\d{2}|[1-9]\d{3,})ms\b"
+    )
+    re_sluggish_sec = re.compile(
+        r"\btransition(?:-duration)?\s*:[^;{}]*\b(0\.[5-9]\d*|[1-9](?:\.\d+)?)s\b"
+    )
+    re_linear_spatial = re.compile(
+        r"\btransition\s*:[^;{}]*\btransform\b[^;{}]*\blinear\b"
+    )
+    re_img_tag = re.compile(r"<img\b([^>]+)>", re.IGNORECASE)
+
+    findings: List[Dict[str, Any]] = []
+    files_scanned = 0
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [
+            d for d in sorted(dirnames)
+            if d not in IGNORED_DIRS and not d.startswith(".")
+        ]
+        curr_p = Path(dirpath)
+        for fname in sorted(filenames):
+            fpath = curr_p / fname
+            ext = fpath.suffix.lower()
+            if ext not in target_exts:
+                continue
+            rel_path = fpath.relative_to(root).as_posix()
+
+            if f"{folder_name}/base/variables.css" in rel_path or f"{folder_name}/adapters/" in rel_path:
+                continue
+            if any(k in fname.lower() for k in (".test.", ".spec.", ".min.")):
+                continue
+
+            files_scanned += 1
+            try:
+                lines = fpath.read_text(encoding="utf-8", errors="ignore").splitlines()
+            except Exception:
+                continue
+
+            for idx, line in enumerate(lines, start=1):
+                stripped = line.strip()
+                if stripped.startswith(("//", "/*", "*", "<!--")):
+                    continue
+
+                m_all = re_transition_all.search(stripped)
+                if m_all:
+                    findings.append({
+                        "file": rel_path,
+                        "line": idx,
+                        "violation": "transition_all_glitch",
+                        "detected_value": m_all.group(0),
+                        "remediation": "Never use 'transition: all' or 'transition-all' (triggers hydration flicker and layout thrashing). Declare explicit GPU compositor properties: 'transition: transform var(--duration-fast) var(--easing-out), opacity var(--duration-fast) var(--easing-out)'."
+                    })
+
+                m_lay = re_layout_transition.search(stripped)
+                if m_lay:
+                    findings.append({
+                        "file": rel_path,
+                        "line": idx,
+                        "violation": "non_compositor_layout_animation",
+                        "detected_value": m_lay.group(0),
+                        "remediation": f"Animating layout property '{m_lay.group(1)}' forces main-thread CPU reflow/repaint on every frame. Animate 60fps GPU compositor properties ('transform: translate3d/scale', 'opacity') instead."
+                    })
+
+                m_ms = re_sluggish_ms.search(stripped)
+                m_sec = re_sluggish_sec.search(stripped)
+                if m_ms or m_sec:
+                    val = m_ms.group(0) if m_ms else m_sec.group(0)
+                    findings.append({
+                        "file": rel_path,
+                        "line": idx,
+                        "violation": "sluggish_transition_duration",
+                        "detected_value": val,
+                        "remediation": "Keep interactive UI transitions under 300ms-350ms using var(--duration-fast) (150ms) or var(--duration-normal) (220ms) for responsive 60fps feedback."
+                    })
+
+                m_lin = re_linear_spatial.search(stripped)
+                if m_lin:
+                    findings.append({
+                        "file": rel_path,
+                        "line": idx,
+                        "violation": "robotic_linear_spatial_easing",
+                        "detected_value": m_lin.group(0),
+                        "remediation": "Replace 'linear' spatial easing with natural deceleration curves from tokens/motion-elevation.json: var(--easing-out) or var(--easing-standard)."
+                    })
+
+                if ext in {".html", ".tsx", ".jsx", ".vue", ".svelte", ".astro"} and "<img" in stripped.lower():
+                    for m_img in re_img_tag.finditer(stripped):
+                        attrs = m_img.group(1).lower()
+                        has_dims = ("width=" in attrs and "height=" in attrs) or ("aspect-" in attrs) or ("aspect-ratio" in attrs)
+                        if not has_dims:
+                            findings.append({
+                                "file": rel_path,
+                                "line": idx,
+                                "violation": "unreserved_image_cls_pop_in",
+                                "detected_value": m_img.group(0)[:80],
+                                "remediation": "Specify explicit 'width' and 'height' attributes or an 'aspect-ratio' class on <img> to prevent spontaneous layout jumps (CLS pop-in) when media finishes loading."
+                            })
+
+                if len(findings) >= max_findings:
+                    break
+            if len(findings) >= max_findings:
+                break
+
+    return {
+        "status": "clean" if not findings else "motion_polish_violations_detected",
+        "files_scanned": files_scanned,
+        "findings_count": len(findings),
+        "findings": findings
+    }
+
+
 def audit_domain_themes(
     root: Path,
     style_dir: Path,
@@ -1301,11 +1493,13 @@ def run_full_audit(root: Path, skip_code_scans: bool = False) -> Tuple[int, Dict
 
     hardcoded_rep = scan_hardcoded_visuals(root) if not skip_code_scans else None
     responsive_rep = scan_responsive_compliance(root) if not skip_code_scans else None
+    motion_rep = scan_motion_polish(root) if not skip_code_scans else None
 
     hardcoded_ok = (not hardcoded_rep) or (hardcoded_rep["status"] == "clean")
     responsive_ok = (not responsive_rep) or (responsive_rep["status"] == "clean")
+    motion_ok = (not motion_rep) or (motion_rep["status"] == "clean")
 
-    final_ok = all_ok and hardcoded_ok and responsive_ok
+    final_ok = all_ok and hardcoded_ok and responsive_ok and motion_ok
     payload = {
         "status": "synced" if final_ok else "action_required",
         "canonical_folder_name": folder_name,
@@ -1314,12 +1508,15 @@ def run_full_audit(root: Path, skip_code_scans: bool = False) -> Tuple[int, Dict
         "default_theme_behavior": config.get("default_theme_behavior", "system"),
         "os_auto_detection_enabled": config.get("os_auto_detection_enabled", True),
         "responsive_shield_enforced": True,
+        "motion_polish_shield_enforced": True,
         "workspaces": overall
     }
     if hardcoded_rep is not None:
         payload["hardcoded_scan"] = hardcoded_rep
     if responsive_rep is not None:
         payload["responsive_scan"] = responsive_rep
+    if motion_rep is not None:
+        payload["motion_scan"] = motion_rep
 
     return (0 if final_ok else 1), payload
 
@@ -1407,7 +1604,7 @@ def apply_theme_patch(root: Path, domain_target: str, theme_id: str, patch_json_
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic Universal Theme, Style & 100%% Responsive Governor v2.0.0"
+        description="Deterministic Universal Theme, Style, 100%% Responsive & 60fps Motion Governor v2.1.0"
     )
     parser.add_argument("--root", type=str, default=".", help="Project root path")
     parser.add_argument("--list-themes", action="store_true", help="List the official light and dark presets")
@@ -1418,9 +1615,10 @@ def main() -> int:
     parser.add_argument("--normalize-dirs", action="store_true", help="Migrate stray .css files into canonical subfolders")
     parser.add_argument("--scan-hardcoded", action="store_true", help="Scan source files for hardcoded colors, inline styles, or raw Tailwind palettes")
     parser.add_argument("--scan-responsive", action="store_true", help="Scan source files for mobile/tablet/desktop responsive traps")
-    parser.add_argument("--audit", action="store_true", help="Full audit: 100%% light/dark parity, WCAG contrast, zero hardcoded visuals, and 100%% responsive compliance")
+    parser.add_argument("--scan-motion", action="store_true", help="Scan source files for 60fps motion violations, transition:all, non-compositor layout animations, and CLS pop-in traps")
+    parser.add_argument("--audit", action="store_true", help="Full audit: 100%% light/dark parity, WCAG contrast, zero hardcoded visuals, 100%% responsive compliance, and 60fps motion polish")
     parser.add_argument("--skip-code-scans", action="store_true", help="In --audit, only check JSON theme token dictionaries")
-    parser.add_argument("--compile", action="store_true", help="Compile tokens/ and themes/ JSON files into variables.css, responsive.css, and adapters")
+    parser.add_argument("--compile", action="store_true", help="Compile tokens/ and themes/ JSON files into variables.css, responsive.css, animations.css, and adapters")
     parser.add_argument("--get-diff", action="store_true", help="Extract missing tokens or contrast failures for 'light' or 'dark'")
     parser.add_argument("--apply-patch", type=str, help="Inject JSON token patch into 'light' or 'dark' and recompile CSS")
     parser.add_argument("--env", type=str, default="root", help="Target workspace domain (e.g., root, frontend, web, desktop)")
@@ -1454,6 +1652,11 @@ def main() -> int:
 
     if args.scan_responsive:
         res = scan_responsive_compliance(root)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res["status"] == "clean" else 1
+
+    if args.scan_motion:
+        res = scan_motion_polish(root)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res["status"] == "clean" else 1
 

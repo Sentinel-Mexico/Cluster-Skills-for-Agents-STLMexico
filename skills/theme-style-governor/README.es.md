@@ -1,13 +1,13 @@
 # Gobernador Universal de Temas, Estilos y Responsividad (`theme-style-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador universal de arquitectura visual, Design Tokens W3C, paridad `light`/`dark` con detección automática del sistema operativo y **blindaje 100% responsivo** (`v2.0.0`).
+Gobernador universal de arquitectura visual, Design Tokens W3C, paridad `light`/`dark` con detección automática del sistema operativo, **blindaje 100% responsivo** y **escudo de fluidez 60fps Zero-CLS agnóstico a librería y estética** (`v2.1.0`).
 
 ---
 
@@ -22,8 +22,9 @@ Gobernador universal de arquitectura visual, Design Tokens W3C, paridad `light`/
 - **Carpeta Maestra y 7 Subcarpetas (`--configure`):** Provisiona `/styles/` o `/themes/` desde [`assets/themes-presets.json`](assets/themes-presets.json) (`light` y `dark` únicamente).
 - **Auto-Detección del Sistema Operativo (`--compile`):** Genera `@media (prefers-color-scheme: dark)` en `base/variables.css`, guardia zero-FOUC `adapters/fouc-guard.js` y controlador reactivo `adapters/theme-switcher.ts`.
 - **Blindaje 100% Responsivo (`layouts/responsive.css`):** Incluye breakpoints `320px–4K`, protección notch `env(safe-area-inset-*)`, áreas táctiles de `44x44px` (`2.75rem`) vía `@media (pointer: coarse)`, `.table-responsive` y prevención de desborde i18n.
-- **Escáneres Deterministas (`--scan-hardcoded`, `--scan-responsive`):** Bloquea colores `#hex`/`rgb()` quemados, estilos inline, paletas Tailwind crudas, falta de `<meta name="viewport">`, anchos fijos (`>320px`), `100vh`/`100vw` y tablas sin contenedor.
-- **Compuerta de Auditoría Completa (`--audit`):** Valida paridad 100% entre `light` y `dark`, contraste WCAG AA (`>= 4.5:1`), cero estilos quemados y 100% cumplimiento responsivo.
+- **Escáneres Deterministas (`--scan-hardcoded`, `--scan-responsive`, `--scan-motion`):** Bloquea colores `#hex`/`rgb()` quemados, estilos inline, paletas Tailwind crudas, falta de `<meta name="viewport">`, anchos fijos (`>320px`), `100vh`/`100vw`, tablas sin contenedor, `transition: all`, animaciones CPU de layout, duraciones lentas (`>=400ms`), easing `linear` y saltos CLS en `<img>`.
+- **Escudo 60fps Agnóstico a Estética (`utilities/animations.css`):** Aislamiento GPU (`.gpu-layer`), entradas `@starting-style` (`.motion-enter`), respuesta táctil (`--scale-press`), esqueletos `.skeleton-box` (`contain: layout paint`) y `prefers-reduced-motion` sin imponer Material Design ni librerías fijas.
+- **Compuerta de Auditoría Completa (`--audit`):** Valida paridad 100% entre `light` y `dark`, contraste WCAG AA (`>= 4.5:1`), cero estilos quemados, 100% cumplimiento responsivo y fluidez UX a 60fps.
 - **Compuerta de Auto-Actualización (24 h):** Incluye [`scripts/check_update.py`](scripts/check_update.py) con caché local y fallback offline.
 
 ---
@@ -32,7 +33,7 @@ Gobernador universal de arquitectura visual, Design Tokens W3C, paridad `light`/
 
 ```text
 theme-style-governor/
-├── SKILL.md                      # Contrato canónico YAML y las 5 invariantes
+├── SKILL.md                      # Contrato canónico YAML y las 6 invariantes
 ├── README.md                     # Documentación principal en inglés
 ├── README.es.md                  # Espejo de documentación en español
 ├── scripts/
@@ -59,10 +60,11 @@ python3 skills/theme-style-governor/scripts/theme_manager.py --list-themes
 python3 skills/theme-style-governor/scripts/theme_manager.py --configure \
   --folder-name styles --modes both --primary dark
 
-# 3. Normalizar hojas CSS dispersas y auditar estilos quemados + responsividad
+# 3. Normalizar hojas CSS dispersas y auditar estilos quemados, responsividad y fluidez 60fps
 python3 skills/theme-style-governor/scripts/theme_manager.py --normalize-dirs
 python3 skills/theme-style-governor/scripts/theme_manager.py --scan-hardcoded
 python3 skills/theme-style-governor/scripts/theme_manager.py --scan-responsive
+python3 skills/theme-style-governor/scripts/theme_manager.py --scan-motion
 
 # 4. Ejecutar compuerta completa de auditoría (exit 0 solo en estado 'synced')
 python3 skills/theme-style-governor/scripts/theme_manager.py --audit

@@ -1,13 +1,13 @@
 # Universal Theme, Style & Responsive Governor (`theme-style-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Universal visual architecture, W3C design tokens, OS-adaptive `light`/`dark` theme parity, and **100% Responsive Shield** governor (`v2.0.0`).
+Universal visual architecture, W3C design tokens, OS-adaptive `light`/`dark` theme parity, **100% Responsive Shield**, and **library/aesthetic-agnostic 60fps UX Motion & Zero-CLS Shield** (`v2.1.0`).
 
 ---
 
@@ -22,8 +22,9 @@ Universal visual architecture, W3C design tokens, OS-adaptive `light`/`dark` the
 - **Strict Master Folder & 7-Subfolder Architecture (`--configure`):** Provisions `/styles/` or `/themes/` alongside [`assets/themes-presets.json`](assets/themes-presets.json) (`light` and `dark` only).
 - **OS-First Auto Detection (`--compile`):** Emits `@media (prefers-color-scheme: dark)` rules in `base/variables.css`, zero-FOUC `adapters/fouc-guard.js`, and reactive `adapters/theme-switcher.ts`.
 - **100% Native Responsive Shield (`layouts/responsive.css`):** Ships `320px–4K` mobile-first breakpoints, `env(safe-area-inset-*)` notch padding, `44x44px` (`2.75rem`) `@media (pointer: coarse)` touch targets, `.table-responsive`, and i18n overflow guards.
-- **Hardcoded & Responsive Scanners (`--scan-hardcoded`, `--scan-responsive`):** Blocks raw hex/rgb literals, inline styles, stock Tailwind color utilities, missing viewport tags, fixed pixel widths (`>320px`), `100vh`/`100vw` traps, unwrapped `<table>`, and rigid grids.
-- **Full Audit Gate (`--audit`):** Verifies 100% `light` <-> `dark` token parity, WCAG AA contrast (`>= 4.5:1`), zero hardcoded visuals, and zero responsive violations.
+- **Hardcoded, Responsive & 60fps Motion Scanners (`--scan-hardcoded`, `--scan-responsive`, `--scan-motion`):** Blocks raw hex/rgb literals, inline styles, stock Tailwind color utilities, missing viewport tags, fixed pixel widths (`>320px`), `100vh`/`100vw` traps, unwrapped `<table>`, rigid grids, `transition: all`, CPU layout animations, sluggish durations (`>=400ms`), linear spatial easing, and unreserved `<img>` CLS jumps.
+- **Aesthetic-Agnostic 60fps Shield (`utilities/animations.css`):** Ships GPU layer isolation (`.gpu-layer`), `@starting-style` mount transitions (`.motion-enter`), tactile press scaling (`--scale-press`), `.skeleton-box` shimmer (`contain: layout paint`), and `prefers-reduced-motion` without locking into any UI library or fixed design language.
+- **Full Audit Gate (`--audit`):** Verifies 100% `light` <-> `dark` token parity, WCAG AA contrast (`>= 4.5:1`), zero hardcoded visuals, zero responsive violations, and zero 60fps motion traps.
 - **24-Hour Self-Update Gate:** Includes [`scripts/check_update.py`](scripts/check_update.py) with local caching and offline fallback.
 
 ---
@@ -32,7 +33,7 @@ Universal visual architecture, W3C design tokens, OS-adaptive `light`/`dark` the
 
 ```text
 theme-style-governor/
-├── SKILL.md                      # Canonical skill contract & 5 invariants
+├── SKILL.md                      # Canonical skill contract & 6 invariants
 ├── README.md                     # Primary English documentation
 ├── README.es.md                  # Spanish mirror documentation
 ├── scripts/
@@ -59,10 +60,11 @@ python3 skills/theme-style-governor/scripts/theme_manager.py --list-themes
 python3 skills/theme-style-governor/scripts/theme_manager.py --configure \
   --folder-name styles --modes both --primary dark
 
-# 3. Normalize stray CSS files & scan for hardcoded / responsive violations
+# 3. Normalize stray CSS files & scan for hardcoded / responsive / 60fps motion violations
 python3 skills/theme-style-governor/scripts/theme_manager.py --normalize-dirs
 python3 skills/theme-style-governor/scripts/theme_manager.py --scan-hardcoded
 python3 skills/theme-style-governor/scripts/theme_manager.py --scan-responsive
+python3 skills/theme-style-governor/scripts/theme_manager.py --scan-motion
 
 # 4. Run the full verification audit gate (exit 0 only when synced)
 python3 skills/theme-style-governor/scripts/theme_manager.py --audit

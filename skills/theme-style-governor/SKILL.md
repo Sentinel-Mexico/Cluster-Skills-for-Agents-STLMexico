@@ -1,20 +1,20 @@
 ---
 name: theme-style-governor
-description: Universal visual architecture, design tokens, light/dark OS-adaptive theme parity, and 100% responsive shield governor (v2.0.0) for public and Sentinel Mexico repositories. Prompts the user to choose the master visual folder ('styles' or 'themes'), supported modes ('light' and 'dark' with automatic OS/Browser theme detection by default until manual override), and the Primary Reference Theme ('dark' or 'light'). Enforces 7 modular subfolders including layouts/responsive.css, scans code to eliminate hardcoded colors/inline styles (--scan-hardcoded) and responsive mobile/tablet/desktop traps (--scan-responsive), and guarantees 100% token parity and WCAG contrast.
+description: Universal visual architecture, design tokens, light/dark OS-adaptive theme parity, 100% responsive shield, and library/aesthetic-agnostic 60fps UX motion & Zero-CLS governor (v2.1.0) for public and Sentinel Mexico repositories. Prompts the user to choose the master visual folder ('styles' or 'themes'), supported modes ('light' and 'dark' with automatic OS/Browser theme detection by default until manual override), and Primary Reference Theme ('dark' or 'light'). Enforces 7 modular subfolders including layouts/responsive.css and utilities/animations.css, scans code with --scan-hardcoded, --scan-responsive, and --scan-motion, and guarantees 100% token parity and WCAG contrast.
 license: MIT
 compatibility: Universal (Python 3.10+, CSS3/HTML5, React, Next.js, Vue, Svelte, Astro, Tailwind, Electron, Tauri, PyQt6)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/theme-style-governor"
   category: design-systems-and-visual-governance
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Theme, Style & 100% Responsive Architecture Governor (v2.0.0)
+# Universal Theme, Style, 100% Responsive & 60fps Motion Governor (v2.1.0)
 
-Centralize all visual appearance assets into a strict 7-subfolder hierarchy inside **`/styles/`** or **`/themes/`**, govern **`light`** and **`dark`** modes with **Automatic OS/Browser Theme Detection (`system` by default)**, enforce **Zero-Hardcoded Visuals**, and guarantee **100% Responsive Compliance (`320px` mobile to `4K` desktop)**.
+Centralize all visual appearance assets into a strict 7-subfolder hierarchy inside **`/styles/`** or **`/themes/`**, govern **`light`** and **`dark`** modes with **Automatic OS/Browser Theme Detection (`system` by default)**, enforce **Zero-Hardcoded Visuals**, guarantee **100% Responsive Compliance (`320px` mobile to `4K` desktop)**, and enforce an **aesthetic-agnostic 60fps UX Motion & Zero-CLS Shield**.
 
 ---
 
@@ -38,6 +38,11 @@ Centralize all visual appearance assets into a strict 7-subfolder hierarchy insi
    - Zero `100vh` (use `100dvh`/`100svh`) and zero `100vw` (use `width: 100%` with `overflow-x: clip`).
    - All `<table>` elements must be wrapped in `.table-responsive` (`overflow-x: auto`).
    - All interactive controls automatically enforce `44x44px` (`2.75rem`) touch targets on coarse pointers (`@media (pointer: coarse)` in `layouts/responsive.css`).
+6. **Library- & Aesthetic-Agnostic 60fps Motion & Anti-Glitch Shield (`--scan-motion`):**
+   - **Libertad Estética Total:** The user freely selects any UI library (Tailwind, Shadcn/Radix, native CSS, Vue/Svelte, Astro, Electron/Tauri) and visual aesthetic. `theme-style-governor` **never** imposes Material Design or any fixed design language; it governs browser rendering physics at 60fps via customizable tokens in `tokens/motion-elevation.json`.
+   - **Compositor GPU Exclusivo:** Prohibits `transition: all` / `transition-all` and prohibits animating layout properties (`width`, `height`, `top`, `left`, `right`, `bottom`, `margin`, `padding`); animate only GPU compositor properties (`transform: translate3d/scale` and `opacity`).
+   - **Micro-interacciones Ágiles (`<300ms`):** Keep interactive transitions snappy (`--duration-fast` `150ms` or `--duration-normal` `220ms`), use natural deceleration curves (`--easing-out`, `--easing-standard`), and preserve tactile press feedback (`--scale-press: 0.97`).
+   - **Prevención de Glitches, Parpadeos y Pop-In (Zero-CLS):** Use `.motion-enter` (`@starting-style`) for smooth DOM mount/hydration entry, `.skeleton-box` (`contain: layout paint`) for async loading states, explicit `width`/`height` or `aspect-ratio` on every `<img>`, and `@media (prefers-reduced-motion: reduce)`.
 
 ---
 
@@ -63,7 +68,7 @@ python3 skills/theme-style-governor/scripts/theme_manager.py --audit
 ### If `"status": "configuration_required"` (or when the user asks to configure themes):
 Pause and ask the user in a **single interactive batch prompt** to choose between `styles` or `themes`, the active modes (`light` and `dark`), and the primary reference file:
 
-**🎨 Configuración de Arquitectura Visual y Responsiva (`theme-style-governor` v2.0.0):**
+**🎨 Configuración de Arquitectura Visual, Responsiva y Fluidez 60fps (`theme-style-governor` v2.1.0):**
 Antes de crear la estructura de estilos, el blindaje 100% responsivo y la detección automática del tema del sistema, confirma estos 3 puntos:
 
 1. **Nombre de la Carpeta Maestra (Solo 2 opciones):**
@@ -104,8 +109,11 @@ python3 skills/theme-style-governor/scripts/theme_manager.py --configure \
 
    # 3. Scan source code for responsive mobile/tablet/desktop traps
    python3 skills/theme-style-governor/scripts/theme_manager.py --scan-responsive
+
+   # 4. Scan source code for 60fps motion glitches, layout animations & CLS pop-in traps
+   python3 skills/theme-style-governor/scripts/theme_manager.py --scan-motion
    ```
-   Remediate every finding reported by `--scan-hardcoded` or `--scan-responsive` and recompile via `--compile`.
+   Remediate every finding reported by `--scan-hardcoded`, `--scan-responsive`, or `--scan-motion` and recompile via `--compile`.
 
 ---
 
@@ -122,8 +130,8 @@ python3 skills/theme-style-governor/scripts/theme_manager.py --apply-patch '<JSO
 
 ---
 
-## Stage 4: Mandatory 100% Verification Gate (Themes + Zero Hardcoding + 100% Responsive)
-Conclude the visual governance cycle by running the full deterministic audit (which automatically executes token parity, WCAG contrast, `--scan-hardcoded`, and `--scan-responsive`):
+## Stage 4: Mandatory 100% Verification Gate (Themes + Zero Hardcoding + 100% Responsive + 60fps Motion)
+Conclude the visual governance cycle by running the full deterministic audit (which automatically executes token parity, WCAG contrast, `--scan-hardcoded`, `--scan-responsive`, and `--scan-motion`):
 
 ```bash
 python3 skills/theme-style-governor/scripts/theme_manager.py --audit

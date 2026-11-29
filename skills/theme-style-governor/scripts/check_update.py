@@ -51,7 +51,7 @@ def check_update(force: bool = False) -> dict:
         return {"update_available": False, "error": "Local SKILL.md not found"}
 
     local_meta = parse_frontmatter(skill_md.read_text(encoding="utf-8", errors="replace"))
-    local_ver = local_meta.get("version", "2.0.0")
+    local_ver = local_meta.get("version", "2.1.0")
     skill_name = local_meta.get("name", "theme-style-governor")
     skill_origin = local_meta.get("skill_origin", f"skills/{skill_name}").strip("/")
 
