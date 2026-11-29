@@ -1,18 +1,18 @@
 ---
 name: i18n-governor
-description: Universal internationalization (i18n) and localization governor (v2.0.0) for public and Sentinel Mexico projects. Prompts the user to select the Primary Reference Language (e.g. es.json or en.json) and target languages from an official 51-language catalog, enforces strict /locale/ directory placement across isolated workspaces, scans source code to eliminate hardcoded strings, and guarantees 100% authentic translations across all selected languages.
+description: Universal internationalization (i18n) and localization governor (v2.1.0) for user-selected projects. Supports any canonical base locale (--source-locale <code> or .agent/project-blueprint.json), honors user custom_brand_terms without flagging them as hardcoded/untranslated, maintains an official 51-language catalog + BCP-47 tags inside standardized /locale/ directories, and enforces zero-hardcoding parity.
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/i18n-governor"
   category: internationalization-and-localization
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Internationalization (i18n) & Localization Governor (v2.0.0)
+# Universal Internationalization (i18n) & Localization Governor (v2.1.0)
 
 Enforce a strict **Zero-Hardcoding Policy**, standardize all translation dictionaries inside **`/locale/`**, and guarantee **100% key parity and authentic translations** across every user-selected language from the 51-language catalog with minimal token consumption.
 

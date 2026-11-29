@@ -1,18 +1,18 @@
 ---
 name: version-sync
-description: Universal repository version synchronizer and drift auditor (v2.0.0). Connects directly with semver-governor's ledger (.agent/semver-ledger.json) to know both the previous base_version and new_version, recursively discovering and updating all occurrences across plaintext version files (version.txt, VERSION), polyglot manifests (package.json, pyproject.toml, Cargo.toml), frontend UI components, code constants, and README badges while shielding historical changelogs and lockfiles.
+description: Universal repository version synchronizer and drift auditor (v2.1.0). Connects directly with .agent/semver-ledger.json and polyglot manifests (package.json, pyproject.toml, Cargo.toml, pubspec.yaml, composer.json, version.txt) without requiring package.json, propagating active SemVer strings across code constants, UI components, and badges while shielding historical changelogs and lockfiles.
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/version-sync"
   category: release-and-version-governance
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Version Synchronizer (v2.0.0) Protocol
+# Universal Version Synchronizer (v2.1.0) Protocol
 
 Guarantee 100% parity of the active SemVer string across the entire repository—including root `.txt` version files, configuration manifests, frontend UI components, source constants, and documentation—without loading whole files into the LLM context window.
 

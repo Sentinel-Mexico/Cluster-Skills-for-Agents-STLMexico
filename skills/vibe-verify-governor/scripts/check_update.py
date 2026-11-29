@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 SKILL_NAME = "vibe-verify-governor"
-LOCAL_VERSION = "1.3.0"
+LOCAL_VERSION = "1.4.0"
 REMOTE_CATALOG_URL = (
     "https://raw.githubusercontent.com/Sentinel-Mexico/"
     "Cluster-Skills-for-Agents-STLMexico/main/catalog.json"

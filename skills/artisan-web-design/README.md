@@ -1,13 +1,13 @@
 # Artisan Web Design (`artisan-web-design`)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Unified anti-AI-slop web design, art direction, copywriting firewall, modern web platform engineering, and zero-dependency native 16:9 (`1920x1080`) HTML slide decks + stdlib `.pptx` converter (`v1.1.0`).
+Unified anti-AI-slop web design, optional archetypes (`--archetype custom`, `--brand-override`), copywriting firewall, modern web platform engineering, hardened `.pptx` converter (Zip-Bomb/Zip-Slip guards), and 16:9 HTML slide decks (`v1.2.0`).
 
 ---
 

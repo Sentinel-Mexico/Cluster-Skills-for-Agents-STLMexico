@@ -1,13 +1,13 @@
 # Universal Version Synchronizer (`version-sync`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-automatizacion-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Universal repository version synchronizer and drift auditor (`v2.0.0`) linked directly to `.agent/semver-ledger.json` for dual `base_version` -> `new_version` propagation while shielding changelogs and lockfiles.
+Universal polyglot version synchronizer and drift auditor (`v2.1.0`) linked to `.agent/semver-ledger.json`, `pubspec.yaml`, `pyproject.toml`, `Cargo.toml`, `composer.json`, and `version.txt` while shielding changelogs and lockfiles.
 
 ---
 

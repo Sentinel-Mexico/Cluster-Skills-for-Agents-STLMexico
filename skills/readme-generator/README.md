@@ -1,13 +1,13 @@
 # Universal Polyglot README Generator (`readme-generator`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-documentacion-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Production-grade polyglot `README.md` (and optional bilingual mirror `README.es.md` / `README.en.md`) generator following Sentinel Mexico institutional standards (`v2.0.0`).
+Production-grade polyglot `README.md` generator resolving brand, author, and license dynamically from `.agent/project-blueprint.json`, `LICENSE`, and project manifests (`v2.1.0`).
 
 ---
 

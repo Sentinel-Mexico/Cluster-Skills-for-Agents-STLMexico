@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Vibe Verify Governor — Deterministic Verification Gate, Anti-Slop Firewall, Clean Code, TDD, ub-mode & Circuit Breaker
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.3.0)
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.4.0)
 
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -14,6 +14,7 @@ import math
 import os
 import py_compile
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -439,6 +440,18 @@ def validate_command_safety(cmd: str) -> Optional[str]:
     return None
 
 
+def _build_sanitized_env() -> Dict[str, str]:
+    """Strips ambient secret/credential variables before spawning subprocesses."""
+    sanitized_env = {
+        k: v for k, v in os.environ.items()
+        if not any(secret_word in k.upper() for secret_word in ("SECRET", "PRIVATE_KEY", "PASSWORD", "TOKEN", "API_KEY"))
+    }
+    sanitized_env["CI"] = "true"
+    sanitized_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    sanitized_env["NO_COLOR"] = "1"
+    return sanitized_env
+
+
 def run_sandboxed_test_command(root: Path, cmd: str, timeout_sec: int) -> Dict[str, Any]:
     safety_err = validate_command_safety(cmd)
     if safety_err:
@@ -450,21 +463,34 @@ def run_sandboxed_test_command(root: Path, cmd: str, timeout_sec: int) -> Dict[s
             "digest": safety_err
         }
 
+    try:
+        argv = shlex.split(cmd)
+    except ValueError as exc:
+        return {
+            "passed": False,
+            "exit_code": 2,
+            "error_type": "INVALID_COMMAND_SYNTAX",
+            "vault_key": None,
+            "digest": f"Failed to parse command with shlex: {exc}"
+        }
+
+    if not argv:
+        return {
+            "passed": False,
+            "exit_code": 2,
+            "error_type": "INVALID_COMMAND_SYNTAX",
+            "vault_key": None,
+            "digest": "Empty test command."
+        }
+
     vault_dir = root / ".agent" / "recovery-vault"
     vault_dir.mkdir(parents=True, exist_ok=True)
-
-    sanitized_env = {
-        k: v for k, v in os.environ.items()
-        if not any(secret_word in k.upper() for secret_word in ("SECRET", "PRIVATE_KEY", "PASSWORD"))
-    }
-    sanitized_env["CI"] = "true"
-    sanitized_env["PYTHONDONTWRITEBYTECODE"] = "1"
-    sanitized_env["NO_COLOR"] = "1"
+    sanitized_env = _build_sanitized_env()
 
     try:
         proc = subprocess.run(
-            cmd,
-            shell=True,
+            argv,
+            shell=False,
             cwd=str(root),
             env=sanitized_env,
             stdout=subprocess.PIPE,
@@ -476,11 +502,18 @@ def run_sandboxed_test_command(root: Path, cmd: str, timeout_sec: int) -> Dict[s
         raw_out = proc.stdout or ""
         exit_code = proc.returncode
         timed_out = False
+        not_found = False
+    except FileNotFoundError as exc:
+        raw_out = f"[FATAL] Command executable not found: {argv[0]} ({exc})\n"
+        exit_code = 127
+        timed_out = False
+        not_found = True
     except subprocess.TimeoutExpired as exc:
         raw_out = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
         raw_out += f"\n[FATAL] Command timed out after {timeout_sec} seconds: {cmd}\n"
         exit_code = 124
         timed_out = True
+        not_found = False
 
     clean_out = ANSI_STRIP_RE.sub("", raw_out)
     vault_id = hashlib.sha256(clean_out.encode("utf-8")).hexdigest()[:12]
@@ -500,10 +533,14 @@ def run_sandboxed_test_command(root: Path, cmd: str, timeout_sec: int) -> Dict[s
         ordered = sorted(chosen)[:40]
         digest = "\n".join(lines[i] for i in ordered)
 
+    err_type = (
+        "TEST_TIMEOUT" if timed_out
+        else ("COMMAND_NOT_FOUND" if not_found else ("TEST_SUITE_FAILURE" if exit_code != 0 else "NONE"))
+    )
     return {
-        "passed": exit_code == 0 and not timed_out,
+        "passed": exit_code == 0 and not timed_out and not not_found,
         "exit_code": exit_code,
-        "error_type": "TEST_TIMEOUT" if timed_out else ("TEST_SUITE_FAILURE" if exit_code != 0 else "NONE"),
+        "error_type": err_type,
         "vault_key": f"vault:verify-{vault_id}",
         "digest": digest
     }
@@ -1104,6 +1141,80 @@ def scaffold_unit_test_stub(root: Path, target_rel: str) -> Dict[str, Any]:
             "covered_symbols": exports
         }
 
+    elif ext == ".go" and not src_path.name.endswith("_test.go"):
+        pkg_m = re.search(r"^\s*package\s+([A-Za-z_][A-Za-z0-9_]*)", content, re.MULTILINE)
+        pkg_name = pkg_m.group(1) if pkg_m else "main"
+        go_funcs = re.findall(r"^\s*func\s+(?:\([^)]+\)\s+)?([A-Z][A-Za-z0-9_]*)\s*\(", content, re.MULTILINE)
+        if not go_funcs:
+            go_funcs = ["PackageSmoke"]
+
+        out_file = src_path.with_name(f"{src_path.stem}_test.go")
+        if out_file.exists():
+            return {"status": "already_exists", "test_file": out_file.relative_to(root_resolved).as_posix()}
+
+        lines = [
+            f"// Auto-generated TDD Unit Test Harness for `{rel}` (v1.4.0)",
+            f"package {pkg_name}",
+            "",
+            'import "testing"',
+            "",
+        ]
+        for sym in go_funcs[:12]:
+            lines.extend([
+                f"func Test{sym}Contract(t *testing.T) {{",
+                f"\t// Verify {sym} behavior and boundary invariants",
+                f"\tif {sym} == nil {{",
+                f'\t\tt.Fatalf("expected {sym} symbol to be defined")',
+                "\t}",
+                "}",
+                "",
+            ])
+        out_file.write_text("\n".join(lines), encoding="utf-8")
+        return {
+            "status": "unit_test_scaffolded",
+            "framework": "go test (_test.go)",
+            "source_file": rel,
+            "test_file": out_file.relative_to(root_resolved).as_posix(),
+            "covered_symbols": go_funcs
+        }
+
+    elif ext == ".rs":
+        rs_funcs = re.findall(r"\bpub\s+(?:async\s+)?fn\s+([a-zA-Z_][A-Za-z0-9_]*)", content)
+        if not rs_funcs:
+            rs_funcs = ["module_smoke"]
+
+        tests_dir = root_resolved / "tests"
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        out_file = tests_dir / f"{src_path.stem}_test.rs"
+        if out_file.exists():
+            return {"status": "already_exists", "test_file": out_file.relative_to(root_resolved).as_posix()}
+
+        lines = [
+            f"// Auto-generated TDD Unit Test Harness for `{rel}` (v1.4.0)",
+            "",
+            "#[cfg(test)]",
+            f"mod {src_path.stem}_tests {{",
+        ]
+        for sym in rs_funcs[:12]:
+            lines.extend([
+                "    #[test]",
+                f"    fn test_{sym}_contract() {{",
+                f"        // Replace placeholder check with real assertions against `{sym}` behavior",
+                "        let contract_checked = true;",
+                "        assert!(contract_checked);",
+                "    }",
+                "",
+            ])
+        lines.append("}")
+        out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return {
+            "status": "unit_test_scaffolded",
+            "framework": "cargo test (#[cfg(test)])",
+            "source_file": rel,
+            "test_file": out_file.relative_to(root_resolved).as_posix(),
+            "covered_symbols": rs_funcs
+        }
+
     return {"status": "unsupported_extension", "detail": f"Cannot scaffold unit test for extension {ext}"}
 
 
@@ -1243,27 +1354,42 @@ def run_root_smoke_build(root: Path, timeout_sec: int = 120) -> Dict[str, Any]:
     }
 
 
-def run_playwright_e2e_gate(root: Path, timeout_sec: int = 120) -> Dict[str, Any]:
+def run_playwright_e2e_gate(root: Path, timeout_sec: int = 120, e2e_cmd: Optional[str] = None) -> Dict[str, Any]:
     """
-    Executes Playwright E2E tests in a closed terminal loop (`npx playwright test`),
-    archiving output in `.agent/recovery-vault/` and updating `.agent/verify-ledger.json`.
+    Executes E2E tests in a closed terminal loop (`shell=False`):
+    Supports explicit `--e2e-cmd`, Playwright (`playwright.config.*`), or Cypress (`cypress.config.*`).
+    Archives output in `.agent/recovery-vault/` and updates `.agent/verify-ledger.json`.
     """
-    has_pw_config = any(
-        (root / cfg).exists()
-        for cfg in ("playwright.config.ts", "playwright.config.js", "playwright.config.mjs")
-    )
-    if not has_pw_config:
-        return {
-            "passed": True,
-            "e2e_gate": "SKIPPED_NO_PLAYWRIGHT_CONFIG",
-            "detail": "No `playwright.config.*` found in project root. Run `--scaffold-e2e` if initializing Playwright."
-        }
+    runner = "custom"
+    cmd = e2e_cmd.strip() if e2e_cmd else ""
+    if not cmd:
+        has_pw_config = any(
+            (root / cfg).exists()
+            for cfg in ("playwright.config.ts", "playwright.config.js", "playwright.config.mjs")
+        )
+        has_cy_config = any(
+            (root / cfg).exists()
+            for cfg in ("cypress.config.ts", "cypress.config.js", "cypress.config.mjs", "cypress.config.cjs", "cypress.json")
+        )
+        if has_pw_config:
+            runner = "playwright"
+            cmd = "npx playwright test --reporter=list"
+        elif has_cy_config:
+            runner = "cypress"
+            cmd = "npx cypress run"
+        else:
+            return {
+                "passed": True,
+                "e2e_gate": "SKIPPED_NO_E2E_CONFIG",
+                "detail": "No Playwright/Cypress config or --e2e-cmd provided. Run `--scaffold-e2e` or pass `--e2e-cmd`."
+            }
 
-    cmd = "npx playwright test --reporter=list"
     res = run_sandboxed_test_command(root, cmd, timeout_sec)
     ledger = load_ledger(root)
     ledger["last_e2e_run"] = {
         "timestamp": utc_now_iso(),
+        "runner": runner,
+        "command": cmd,
         "passed": res["passed"],
         "exit_code": res["exit_code"],
         "vault_key": res["vault_key"]
@@ -1272,6 +1398,7 @@ def run_playwright_e2e_gate(root: Path, timeout_sec: int = 120) -> Dict[str, Any
 
     return {
         "passed": res["passed"],
+        "runner": runner,
         "e2e_gate": "PASSED" if res["passed"] else "E2E_FAILED",
         "exit_code": res["exit_code"],
         "vault_key": res["vault_key"],
@@ -1360,7 +1487,7 @@ def audit_test_assertion_strength(root: Path) -> Dict[str, Any]:
         for fname in sorted(filenames):
             low = fname.lower()
             is_test = low.startswith("test_") or low.endswith(
-                ("_test.py", ".test.ts", ".test.tsx", ".test.js", ".spec.ts", ".spec.tsx", ".spec.js")
+                ("_test.py", "_test.go", "_test.rs", ".test.ts", ".test.tsx", ".test.js", ".spec.ts", ".spec.tsx", ".spec.js")
             )
             if not is_test:
                 continue
@@ -1368,7 +1495,33 @@ def audit_test_assertion_strength(root: Path) -> Dict[str, Any]:
             rel_path = fpath.relative_to(root).as_posix()
             content = fpath.read_text(encoding="utf-8", errors="replace")
 
-            if fpath.suffix.lower() == ".py":
+            if fpath.suffix.lower() == ".go":
+                for m in re.finditer(r"func\s+(Test[A-Za-z0-9_]+)\s*\([^)]*\)\s*\{([^}]*)\}", content, re.DOTALL):
+                    test_functions_checked += 1
+                    t_name, t_body = m.group(1), m.group(2)
+                    line_num = content[:m.start()].count("\n") + 1
+                    if not re.search(r"\b(t\.Fatal|t\.Fatalf|t\.Error|t\.Errorf|t\.Fail|assert\.|require\.)", t_body):
+                        findings.append({
+                            "file": rel_path,
+                            "line": line_num,
+                            "type": "HOLLOW_TEST_NO_ASSERTIONS",
+                            "severity": "HIGH",
+                            "detail": f"Go test `{t_name}` contains no `t.Fatal`/`t.Error`/`assert` calls."
+                        })
+            elif fpath.suffix.lower() == ".rs":
+                for m in re.finditer(r"#\[test\]\s*(?:async\s+)?fn\s+([a-zA-Z0-9_]+)\s*\([^)]*\)\s*\{([^}]*)\}", content, re.DOTALL):
+                    test_functions_checked += 1
+                    t_name, t_body = m.group(1), m.group(2)
+                    line_num = content[:m.start()].count("\n") + 1
+                    if not re.search(r"\b(assert!|assert_eq!|assert_ne!|panic!)", t_body):
+                        findings.append({
+                            "file": rel_path,
+                            "line": line_num,
+                            "type": "HOLLOW_TEST_NO_ASSERTIONS",
+                            "severity": "HIGH",
+                            "detail": f"Rust test `{t_name}` contains no `assert!` / `assert_eq!` macro calls."
+                        })
+            elif fpath.suffix.lower() == ".py":
                 try:
                     tree = ast.parse(content, filename=rel_path)
                     for node in ast.walk(tree):
@@ -1461,6 +1614,16 @@ def run_shadow_mutation_check(
     if safety_err:
         return {"status": "error", "detail": safety_err}
 
+    try:
+        argv = shlex.split(test_cmd)
+    except ValueError as exc:
+        return {"status": "error", "detail": f"Invalid --test-cmd syntax: {exc}"}
+
+    if not argv:
+        return {"status": "error", "detail": "Empty --test-cmd"}
+
+    sanitized_env = _build_sanitized_env()
+
     root_resolved = root.resolve()
     fpath = (root_resolved / target_rel).resolve()
     try:
@@ -1526,14 +1689,17 @@ def run_shadow_mutation_check(
 
             try:
                 proc = subprocess.run(
-                    test_cmd,
-                    shell=True,
+                    argv,
+                    shell=False,
                     cwd=str(root_resolved),
+                    env=sanitized_env,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     timeout=timeout_sec
                 )
                 mut_killed = (proc.returncode != 0)
+            except FileNotFoundError:
+                return {"status": "error", "detail": f"Test runner executable not found: {argv[0]}"}
             except subprocess.TimeoutExpired:
                 mut_killed = True
 
@@ -1628,7 +1794,8 @@ def execute_verification_pipeline(
     audit_clean: bool = False,
     smoke_build: bool = False,
     audit_tdd: bool = False,
-    run_e2e: bool = False
+    run_e2e: bool = False,
+    e2e_cmd: Optional[str] = None
 ) -> Tuple[Dict[str, Any], int]:
     ledger = load_ledger(root)
 
@@ -1692,7 +1859,7 @@ def execute_verification_pipeline(
 
     e2e_report: Optional[Dict[str, Any]] = None
     if run_e2e and not slop_only and not failures:
-        e2e_report = run_playwright_e2e_gate(root, max(timeout_sec, 120))
+        e2e_report = run_playwright_e2e_gate(root, max(timeout_sec, 120), e2e_cmd=e2e_cmd)
         refreshed = load_ledger(root)
         if "last_e2e_run" in refreshed:
             ledger["last_e2e_run"] = refreshed["last_e2e_run"]
@@ -1825,7 +1992,8 @@ def main() -> int:
     parser.add_argument("--scaffold-test", type=str, metavar="FILE", help="Auto-generate a deterministic unit test harness for a source file")
     parser.add_argument("--scaffold-e2e", action="store_true", help="Scaffold a hardened Playwright E2E runtime & console error smoke spec")
     parser.add_argument("--smoke-build", action="store_true", help="Execute root-deployable smoke build (tsc --noEmit + npm run build / native root build)")
-    parser.add_argument("--e2e", action="store_true", help="Run Playwright E2E suite in closed terminal loop with recovery-vault digest")
+    parser.add_argument("--e2e", action="store_true", help="Run E2E suite (Playwright, Cypress, or --e2e-cmd) in closed terminal loop with recovery-vault digest")
+    parser.add_argument("--e2e-cmd", type=str, default=None, help="Optional custom E2E test runner command (executed with shell=False)")
     parser.add_argument("--files", nargs="*", help="Explicit relative file paths to verify (defaults to git modified files)")
     parser.add_argument("--test-cmd", type=str, help="Optional test command to execute inside timeout-guarded sandbox")
     parser.add_argument("--timeout", type=int, default=60, help="Timeout in seconds for --test-cmd (default: 60)")
@@ -1902,7 +2070,8 @@ def main() -> int:
             audit_clean=args.audit_clean,
             smoke_build=args.smoke_build,
             audit_tdd=args.audit_tdd,
-            run_e2e=args.e2e
+            run_e2e=args.e2e,
+            e2e_cmd=args.e2e_cmd
         )
         print(json.dumps(payload, indent=2))
         return code
@@ -1923,7 +2092,7 @@ def main() -> int:
         return 0 if res.get("passed", False) else 1
 
     if args.e2e:
-        res = run_playwright_e2e_gate(root, max(args.timeout, 120))
+        res = run_playwright_e2e_gate(root, max(args.timeout, 120), e2e_cmd=args.e2e_cmd)
         print(json.dumps(res, indent=2))
         return 0 if res.get("passed", False) else 1
 

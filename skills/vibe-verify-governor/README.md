@@ -1,13 +1,13 @@
 # Vibe Verify Governor (`vibe-verify-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Deterministic runtime verification gate, anti-hallucination firewall, strict 3-phase `ub-mode` gate (`--ub-gate`: `CRAP < 10`, minimal edit, assertion strength, `--mutate-check`), closed-loop TDD (`--audit-tdd`, `--scaffold-test`), root smoke build (`--smoke-build`), Playwright E2E (`--e2e`), and circuit-breaker governor (`v1.3.0`).
+Deterministic `shell=False` runtime verification gate, anti-hallucination firewall, strict 3-phase `ub-mode` gate (`--ub-gate`: `CRAP < 10`, minimal edit, assertion strength, `--mutate-check`), polyglot TDD (`--audit-tdd`, `--scaffold-test` for Python, TS/JS, Go, Rust), root smoke build, flexible E2E (Playwright, Cypress, `--e2e-cmd`), and circuit breaker (`v1.4.0`).
 
 ---
 

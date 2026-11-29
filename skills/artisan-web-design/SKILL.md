@@ -1,11 +1,11 @@
 ---
 name: artisan-web-design
-description: "Unified anti-AI-slop web design, art direction, copywriting firewall, and modern web platform engineering skill (v1.1.0) fusing Impeccable, Hallmark, Taste-Skill, Awesome-DESIGN.md, GoogleChrome/modern-web-guidance, frontend-slides, and the 19 Anti-AI Web Signals firewall. Enforces business-kind routing, DESIGN.md contracts, Modern Web APIs (OKLCH, light-dark, @container, subgrid, Popover, <dialog>, View Transitions, @starting-style), Hero-first builds, P-H-E-S-R-V critiques, tactical steering, sloplint verification, zero-dependency native 16:9 (1920x1080) HTML slide presentations, stdlib PowerPoint (.pptx) to web conversion, and cognitive slide-density linting."
+description: "Unified anti-AI-slop web design, art direction, copywriting firewall, and modern web platform engineering skill (v1.2.0) fusing Impeccable, Hallmark, Taste-Skill, Awesome-DESIGN.md, GoogleChrome/modern-web-guidance, frontend-slides, and the 19 Anti-AI Web Signals firewall. Supports optional archetypes (--archetype custom, --brand-override) for full UI library/font/palette freedom, OKLCH/modern Web APIs, Hero-first builds, P-H-E-S-R-V critiques, hardened .pptx Zip-Bomb/Zip-Slip conversion, 16:9 HTML slide decks, and --lint/--lint-slides."
 license: MIT
-compatibility: Universal (Python 3.10+, Modern HTML5/CSS3/JS, React, Next.js, Astro, Vue, Svelte, Tailwind)
+compatibility: Universal (Python 3.10+, Modern HTML5/CSS3/JS, React, Next.js, Astro, Vue, Svelte, Tailwind, MUI, Chakra, DaisyUI, Bootstrap)
 metadata:
   author: "Sentinel Mexico"
-  version: "1.1.0"
+  version: "1.2.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/artisan-web-design"
 allowed-tools: Bash(python3:*) Read Write
@@ -43,21 +43,22 @@ python3 scripts/check_update.py
 
 ---
 
-## Stage 2: Dirección de Arte y Contratos (`DESIGN.md` & `PRODUCT.md`)
+## Stage 2: Dirección de Arte Opcional, Libertad Estética y Contratos (`DESIGN.md` & `PRODUCT.md`)
 
-Si no existe `DESIGN.md` en el proyecto:
+**Los 18 arquetipos de `assets/archetypes.json` son sugerencias opcionales, nunca imposiciones.** El usuario tiene libertad total de elegir:
+- Cualquier estética, librería UI (`Tailwind`, `Shadcn/Radix`, `MUI`, `Chakra`, `DaisyUI`, `Bootstrap`, CSS nativo, etc.), referencias visuales propias o cualquier tipografía/paleta (incluyendo *Inter*, *Roboto*, *Poppins* si forman parte de su marca).
+- Usa `--archetype custom` y/o `--brand-override` (o define `design_preferences.brand_override: true` en `.agent/project-blueprint.json`):
 
-1. Sortea direcciones anti-repetición leyendo `.artisan-design/build-log.json`:
-   ```bash
-   python3 scripts/design_engine.py --deal --kind <kind> --mode proposals
-   ```
-   *(Usa `--mode auto` solo si el usuario solicitó ejecución directa sin elegir entre opciones).*
-2. Presenta las **3 propuestas visuales** en un solo bloque compacto (arquetipo, paleta OKLCH, par tipográfico, postura de Hero y presupuesto de efectos) marcando una opción recomendada (`➡️ Recomendado`).
-3. Una vez confirmada la dirección, sella ambos contratos en disco:
-   ```bash
-   python3 scripts/design_engine.py --init-contracts --archetype <archetype_id> --kind <kind> --primary-action "<CTA>"
-   ```
-   Para detalles de las 9 secciones del contrato, consulta `references/design-md-spec.md`.
+```bash
+# Modo 1: Elegir inspiración entre propuestas opcionales
+python3 scripts/design_engine.py --deal --kind <kind> --mode proposals
+
+# Modo 2: Identidad propia o librería UI elegida por el usuario (--archetype custom --brand-override)
+python3 scripts/design_engine.py --init-contracts --archetype custom --brand-override \
+  --ui-library "<Tailwind|MUI|Chakra|CSS|...>" --custom-fonts "Inter, sans-serif" --kind <kind> --primary-action "<CTA>"
+```
+
+En modo `--brand-override` (o si `.agent/project-blueprint.json` / `DESIGN.md` declara `brand_override: true`), `--lint` desactiva restricciones de fuentes/paletas predefinidas y audita únicamente calidad técnica (accesibilidad `:focus-visible`/`prefers-reduced-motion`, responsividad, ausencia de texto truncado y rendimiento LCP/INP). Para `.pptx`, `extract_pptx_slides_stdlib()` bloquea archivos >30 MB descomprimidos (Zip-Bomb) y path traversal en medios (Zip-Slip).
 
 ---
 

@@ -1332,24 +1332,494 @@ export function runCli(argv: string[]): number {{
     }}
     process.stdout.write(JSON.stringify({{ status: dryRun ? "dry_run" : "executed" }}) + "\\n");
     return 0;
-  }} catch (err) {{
-    process.stderr.write(JSON.stringify({{ error: String(err) }}) + "\\n");
-    return 1;
+    }} catch (err) {{
+      process.stderr.write(JSON.stringify({{ error: String(err) }}) + "\\n");
+      return 1;
+    }}
   }}
 }}
 '''
 
 
-def generate_single_scaffold(root: Path, kind: str, name: str, output_rel: str) -> Dict[str, Any]:
+def resolve_blueprint_language(root: Path, explicit_lang: Optional[str] = None) -> str:
+    """Resolves scaffold language from explicit --lang or .agent/project-blueprint.json tech_stack."""
+    alias_map = {
+        "python": "python", "py": "python",
+        "ts": "ts", "typescript": "ts",
+        "js": "js", "javascript": "js",
+        "go": "go", "golang": "go",
+        "rust": "rust", "rs": "rust",
+    }
+    if explicit_lang:
+        return alias_map.get(explicit_lang.strip().lower(), "python")
+    bp_path = root / ".agent" / "project-blueprint.json"
+    if bp_path.is_file():
+        try:
+            bp = json.loads(bp_path.read_text(encoding="utf-8"))
+            raw_lang = str(bp.get("tech_stack", {}).get("primary_language", "")).strip().lower()
+            if raw_lang in alias_map:
+                return alias_map[raw_lang]
+        except Exception:
+            pass
+    return "python"
+
+
+def render_extra_lang_template(kind: str, clean_name: str, services: List[str]) -> Optional[str]:
+    """Generates hardened JS (ESM), Go, or Rust hexagonal interface modules without brace escaping pitfalls."""
+    services_json = json.dumps(services)
+    services_comment = ", ".join(services) if services else "DomainService"
+    pkg_name = re.sub(r"[^a-z0-9]", "", clean_name.lower()) or "interfaces"
+
+    templates: Dict[str, str] = {
+        "contracts-js": '''/**
+ * __NAME__ — Shared Hexagonal Transport Security Contracts & Boundary Guards (JavaScript ESM)
+ * Linked Domain Services: __SERVICES_COMMENT__
+ */
+
+import path from "node:path";
+
+export const WORKSPACE_ROOT = path.resolve(process.env.WORKSPACE_ROOT || ".");
+export const MAX_PAYLOAD_BYTES = 262144;
+export const LINKED_SERVICES = __SERVICES_JSON__;
+
+export const SAFE_ENV_KEYS = new Set(["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR"]);
+export const FORBIDDEN_CONTROL_PLANE = new Set([
+  "CLAUDE.md", "AGENTS.md", ".cursorrules", ".mcp.json", "catalog.schema.json", ".zshrc", ".gitconfig"
+]);
+
+export function buildSanitizedEnv() {
+  const clean = { NO_COLOR: "1", CI: "true" };
+  for (const k of SAFE_ENV_KEYS) {
+    if (process.env[k]) clean[k] = process.env[k];
+  }
+  return clean;
+}
+
+export function assertWorkspaceBoundary(rawPath, channel, mutates = false) {
+  const resolved = path.resolve(WORKSPACE_ROOT, rawPath);
+  const base = path.basename(resolved);
+  if (mutates && FORBIDDEN_CONTROL_PLANE.has(base)) {
+    throw new Error(`[${channel}] Blocked control-plane mutation target: ${base}`);
+  }
+  if (resolved !== WORKSPACE_ROOT && !resolved.startsWith(WORKSPACE_ROOT + path.sep)) {
+    throw new Error(`[${channel}] Path escapes workspace root: ${rawPath}`);
+  }
+  return resolved;
+}
+
+export function problemEnvelope(status, title, detail, instance) {
+  return { type: "about:blank", title, status, detail, instance };
+}
+''',
+        "api-js": '''/**
+ * __NAME__ — Hardened Thin REST API Router (JavaScript ESM)
+ * Enforces Auth guard, schema check, SSRF block, and RFC 9457 Problem Details.
+ */
+
+import { MAX_PAYLOAD_BYTES, LINKED_SERVICES, problemEnvelope } from "./contracts.mjs";
+
+export function handleRequest({ method, path: routePath, headers = {}, bodyText = "" }) {
+  try {
+    if (Buffer.byteLength(bodyText, "utf8") > MAX_PAYLOAD_BYTES) {
+      return { status: 413, contentType: "application/problem+json", body: problemEnvelope(413, "Payload Too Large", "Exceeds 256 KB limit.", routePath) };
+    }
+    if (method === "GET" && routePath === "/health") {
+      return { status: 200, contentType: "application/json", body: { status: "healthy", service: "__NAME__", linkedServices: LINKED_SERVICES } };
+    }
+    if (!headers["authorization"]) {
+      return { status: 401, contentType: "application/problem+json", body: problemEnvelope(401, "Unauthorized", "Missing Bearer token.", routePath) };
+    }
+    return { status: 200, contentType: "application/json", body: { ok: true, route: routePath } };
+  } catch {
+    return { status: 500, contentType: "application/problem+json", body: problemEnvelope(500, "Internal Server Error", "Unexpected processing error.", routePath) };
+  }
+}
+''',
+        "mcp-js": '''#!/usr/bin/env node
+/**
+ * __NAME__ — Hardened MCP Server (JavaScript ESM STDIO)
+ * Wire purity: ONLY JSON-RPC frames on stdout; diagnostics go to process.stderr.
+ */
+
+import readline from "node:readline";
+import { assertWorkspaceBoundary, LINKED_SERVICES } from "./contracts.mjs";
+
+const log = (msg) => process.stderr.write(`[__NAME__/mcp] ${msg}\\n`);
+
+export function handleJsonRpc(req) {
+  const { id, method, params = {} } = req;
+  if (method === "tools/list") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        tools: [{ name: "service_health_status", description: `Inspect linked services: ${LINKED_SERVICES.join(", ")}`, inputSchema: { type: "object", additionalProperties: false } }]
+      }
+    };
+  }
+  if (method === "tools/call") {
+    const safePath = assertWorkspaceBoundary(String(params.path || "."), "mcp", false);
+    return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify({ status: "healthy", root: safePath }) }] } };
+  }
+  return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } };
+}
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+log("MCP stdio transport initialized");
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  try {
+    process.stdout.write(JSON.stringify(handleJsonRpc(JSON.parse(line))) + "\\n");
+  } catch (err) {
+    log(`Parse error: ${err}`);
+  }
+});
+''',
+        "cli-js": '''#!/usr/bin/env node
+/**
+ * __NAME__ — Agent-Native POSIX CLI (JavaScript ESM)
+ */
+
+import { assertWorkspaceBoundary, buildSanitizedEnv, LINKED_SERVICES } from "./contracts.mjs";
+
+export function runCli(argv) {
+  const asJson = argv.includes("--json");
+  const dryRun = argv.includes("--dry-run");
+  const confirm = argv.includes("--confirm");
+  const cmd = argv.find((a) => !a.startsWith("-")) || "health";
+  try {
+    if (cmd === "health") {
+      const payload = { cli: "__NAME__", status: "healthy", envSanitized: Boolean(buildSanitizedEnv().CI), services: LINKED_SERVICES };
+      process.stdout.write((asJson ? JSON.stringify(payload, null, 2) : `status: ${payload.status}`) + "\\n");
+      return 0;
+    }
+    assertWorkspaceBoundary(".", "cli", !dryRun);
+    if (!dryRun && !confirm) {
+      process.stderr.write("[POLICY] Destructive action requires --confirm or --dry-run.\\n");
+      return 2;
+    }
+    process.stdout.write(JSON.stringify({ status: dryRun ? "dry_run" : "executed" }) + "\\n");
+    return 0;
+  } catch (err) {
+    process.stderr.write(JSON.stringify({ error: String(err) }) + "\\n");
+    return 1;
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  process.exit(runCli(process.argv.slice(2)));
+}
+''',
+        "contracts-go": '''// __NAME__ — Shared Hexagonal Transport Security Contracts (Go)
+// Linked Domain Services: __SERVICES_COMMENT__
+package __PKG__
+
+import (
+\t"errors"
+\t"os"
+\t"path/filepath"
+\t"strings"
+)
+
+const MaxPayloadBytes = 262144
+
+type ProblemDetail struct {
+\tType     string `json:"type"`
+\tTitle    string `json:"title"`
+\tStatus   int    `json:"status"`
+\tDetail   string `json:"detail"`
+\tInstance string `json:"instance"`
+}
+
+func BuildSanitizedEnv() []string {
+\tallowed := []string{"PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR"}
+\tout := []string{"NO_COLOR=1", "CI=true"}
+\tfor _, k := range allowed {
+\t\tif v := os.Getenv(k); v != "" {
+\t\t\tout = append(out, k+"="+v)
+\t\t}
+\t}
+\treturn out
+}
+
+func AssertWorkspaceBoundary(workspaceRoot, target string, mutates bool) (string, error) {
+\trootAbs, err := filepath.Abs(workspaceRoot)
+\tif err != nil {
+\t\treturn "", err
+\t}
+\tclean := filepath.Clean(filepath.Join(rootAbs, target))
+\trel, err := filepath.Rel(rootAbs, clean)
+\tif err != nil || strings.HasPrefix(rel, "..") {
+\t\treturn "", errors.New("path escapes workspace root")
+\t}
+\tbase := filepath.Base(clean)
+\tif mutates && (base == ".mcp.json" || base == "CLAUDE.md" || base == "AGENTS.md") {
+\t\treturn "", errors.New("control-plane mutation blocked")
+\t}
+\treturn clean, nil
+}
+''',
+        "api-go": '''// __NAME__ — Hardened Thin REST API Adapter (Go net/http)
+package __PKG__
+
+import (
+\t"encoding/json"
+\t"net/http"
+)
+
+func WriteProblem(w http.ResponseWriter, status int, title, detail, instance string) {
+\tw.Header().Set("Content-Type", "application/problem+json")
+\tw.WriteHeader(status)
+\t_ = json.NewEncoder(w).Encode(ProblemDetail{
+\t\tType:     "about:blank",
+\t\tTitle:    title,
+\t\tStatus:   status,
+\t\tDetail:   detail,
+\t\tInstance: instance,
+\t})
+}
+
+func RegisterRoutes(mux *http.ServeMux) {
+\tmux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\t_ = json.NewEncoder(w).Encode(map[string]string{"status": "healthy", "service": "__NAME__"})
+\t})
+\tmux.HandleFunc("/api/action", func(w http.ResponseWriter, r *http.Request) {
+\t\tif r.Header.Get("Authorization") == "" {
+\t\t\tWriteProblem(w, http.StatusUnauthorized, "Unauthorized", "Missing Bearer token.", r.URL.Path)
+\t\t\treturn
+\t\t}
+\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxPayloadBytes)
+\t\tw.Header().Set("Content-Type", "application/json")
+\t\t_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": "__NAME__"})
+\t})
+}
+''',
+        "mcp-go": '''// __NAME__ — Hardened MCP Server (Go STDIO transport)
+// Stdout is strictly reserved for JSON-RPC 2.0; all logs go to os.Stderr.
+package __PKG__
+
+import (
+\t"bufio"
+\t"encoding/json"
+\t"fmt"
+\t"os"
+)
+
+type RPCRequest struct {
+\tJSONRPC string         `json:"jsonrpc"`
+\tID      any            `json:"id"`
+\tMethod  string         `json:"method"`
+\tParams  map[string]any `json:"params"`
+}
+
+func ServeMCPStdio() {
+\tfmt.Fprintln(os.Stderr, "[__NAME__/mcp] MCP stdio server initialized")
+\tscanner := bufio.NewScanner(os.Stdin)
+\tfor scanner.Scan() {
+\t\tvar req RPCRequest
+\t\tif err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
+\t\t\tfmt.Fprintf(os.Stderr, "[__NAME__/mcp] parse error: %v\\n", err)
+\t\t\tcontinue
+\t\t}
+\t\tresp := map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{"status": "ok"}}
+\t\tif req.Method == "tools/list" {
+\t\t\tresp["result"] = map[string]any{"tools": []map[string]string{{"name": "service_health_status"}}}
+\t\t}
+\t\t_ = json.NewEncoder(os.Stdout).Encode(resp)
+\t}
+}
+''',
+        "cli-go": '''// __NAME__ — Agent-Native POSIX CLI (Go)
+package __PKG__
+
+import (
+\t"encoding/json"
+\t"flag"
+\t"fmt"
+\t"os"
+)
+
+func RunCLI(args []string) int {
+\tfs := flag.NewFlagSet("__NAME__", flag.ContinueOnError)
+\tfs.SetOutput(os.Stderr)
+\tasJSON := fs.Bool("json", false, "Emit structured JSON to stdout")
+\tdryRun := fs.Bool("dry-run", false, "Preview without mutating state")
+\tconfirm := fs.Bool("confirm", false, "Confirm mutating actions")
+\tif err := fs.Parse(args); err != nil {
+\t\treturn 2
+\t}
+\tif !*dryRun && !*confirm {
+\t\tfmt.Fprintln(os.Stderr, "[POLICY] Mutating action requires --confirm or --dry-run.")
+\t\treturn 2
+\t}
+\tif _, err := AssertWorkspaceBoundary(".", ".", !*dryRun); err != nil {
+\t\tfmt.Fprintf(os.Stderr, "[ERROR] %v\\n", err)
+\t\treturn 1
+\t}
+\tpayload := map[string]any{"cli": "__NAME__", "status": "ok", "dry_run": *dryRun, "env_count": len(BuildSanitizedEnv())}
+\tif *asJSON {
+\t\t_ = json.NewEncoder(os.Stdout).Encode(payload)
+\t} else {
+\t\tfmt.Println("status: ok")
+\t}
+\treturn 0
+}
+''',
+        "contracts-rust": '''//! __NAME__ — Shared Hexagonal Transport Security Contracts (Rust)
+//! Linked Domain Services: __SERVICES_COMMENT__
+
+use std::path::{Path, PathBuf};
+
+pub const MAX_PAYLOAD_BYTES: usize = 262_144;
+
+pub struct ProblemDetail {
+    pub status: u16,
+    pub title: &'static str,
+    pub detail: String,
+    pub instance: String,
+}
+
+pub fn sanitized_env_pairs() -> Vec<(String, String)> {
+    let allowed = ["PATH", "HOME", "LANG", "LC_ALL", "TERM", "TMPDIR"];
+    let mut env = vec![
+        ("NO_COLOR".to_string(), "1".to_string()),
+        ("CI".to_string(), "true".to_string()),
+    ];
+    for key in allowed {
+        if let Ok(val) = std::env::var(key) {
+            env.push((key.to_string(), val));
+        }
+    }
+    env
+}
+
+pub fn assert_workspace_boundary(root: &Path, raw: &str, mutates: bool) -> Result<PathBuf, &'static str> {
+    let target = root.join(raw);
+    if !target.starts_with(root) {
+        return Err("path escapes workspace root");
+    }
+    if mutates {
+        if let Some(name) = target.file_name().and_then(|s| s.to_str()) {
+            if matches!(name, ".mcp.json" | "CLAUDE.md" | "AGENTS.md") {
+                return Err("control-plane mutation blocked");
+            }
+        }
+    }
+    Ok(target)
+}
+''',
+        "api-rust": '''//! __NAME__ — Hardened Thin REST API Adapter (Rust)
+
+use crate::contracts::{MAX_PAYLOAD_BYTES, ProblemDetail};
+
+pub fn handle_api_request(method: &str, path: &str, has_auth: bool, body_len: usize) -> Result<String, ProblemDetail> {
+    if body_len > MAX_PAYLOAD_BYTES {
+        return Err(ProblemDetail {
+            status: 413,
+            title: "Payload Too Large",
+            detail: "Payload exceeds 256 KB ceiling.".to_string(),
+            instance: path.to_string(),
+        });
+    }
+    if method != "GET" && !has_auth {
+        return Err(ProblemDetail {
+            status: 401,
+            title: "Unauthorized",
+            detail: "Missing authentication header.".to_string(),
+            instance: path.to_string(),
+        });
+    }
+    Ok(format!("{{\\"status\\":\\"ok\\",\\"service\\":\\"__NAME__\\",\\"path\\":\\"{}\\"}}", path))
+}
+''',
+        "mcp-rust": '''//! __NAME__ — Hardened MCP Server (Rust STDIO)
+//! Wire purity: stdout only carries JSON-RPC 2.0 lines; logs go to eprintln!.
+
+use std::io::{self, BufRead, Write};
+
+pub fn handle_rpc_line(line: &str) -> String {
+    if line.contains("\\"tools/list\\"") {
+        "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"result\\":{\\"tools\\":[{\\"name\\":\\"service_health_status\\"}]}}".to_string()
+    } else {
+        "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"result\\":{\\"status\\":\\"ok\\"}}".to_string()
+    }
+}
+
+pub fn run_mcp_stdio() -> io::Result<()> {
+    eprintln!("[__NAME__/mcp] MCP stdio server initialized");
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    for line in stdin.lock().lines() {
+        let raw = line?;
+        if raw.trim().is_empty() {
+            continue;
+        }
+        writeln!(stdout, "{}", handle_rpc_line(&raw))?;
+        stdout.flush()?;
+    }
+    Ok(())
+}
+''',
+        "cli-rust": '''//! __NAME__ — Agent-Native POSIX CLI (Rust)
+
+use crate::contracts::{assert_workspace_boundary, sanitized_env_pairs};
+use std::path::Path;
+
+pub fn run_cli(args: &[String]) -> i32 {
+    let as_json = args.iter().any(|a| a == "--json");
+    let dry_run = args.iter().any(|a| a == "--dry-run");
+    let confirm = args.iter().any(|a| a == "--confirm");
+
+    if !dry_run && !confirm {
+        eprintln!("[POLICY] Destructive action requires --confirm or --dry-run.");
+        return 2;
+    }
+    if assert_workspace_boundary(Path::new("."), ".", !dry_run).is_err() {
+        eprintln!("[ERROR] Workspace boundary check failed.");
+        return 1;
+    }
+    let env_count = sanitized_env_pairs().len();
+    if as_json {
+        println!("{{\\"cli\\":\\"__NAME__\\",\\"status\\":\\"ok\\",\\"dry_run\\":{},\\"env_count\\":{}}}", dry_run, env_count);
+    } else {
+        println!("status: ok");
+    }
+    0
+}
+''',
+    }
+
+    tpl = templates.get(kind)
+    if tpl is None:
+        return None
+    return (
+        tpl.replace("__NAME__", clean_name)
+        .replace("__PKG__", pkg_name)
+        .replace("__SERVICES_JSON__", services_json)
+        .replace("__SERVICES_COMMENT__", services_comment)
+    )
+
+
+def generate_single_scaffold(root: Path, kind: str, name: str, output_rel: str, lang_override: Optional[str] = None) -> Dict[str, Any]:
     handshake = load_backend_handshake(root)
     services = [s.get("name") for s in handshake.get("domain_services", [])[:6] if s.get("name")]
     clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "-", name.strip())
+    resolved_kind = kind
+    if "-" not in kind:
+        resolved_lang = resolve_blueprint_language(root, lang_override)
+        resolved_kind = f"{kind}-{resolved_lang}"
+
+    rendered = render_extra_lang_template(resolved_kind, clean_name, services)
+    if rendered is None:
+        rendered = render_template(resolved_kind, clean_name, services)
+
     out_path = (root / output_rel).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(render_template(kind, clean_name, services), encoding="utf-8")
+    out_path.write_text(rendered, encoding="utf-8")
     return {
         "status": "scaffold_created",
-        "kind": kind,
+        "kind": resolved_kind,
         "name": clean_name,
         "output_file": out_path.relative_to(root).as_posix(),
         "handshake_services_linked": services
@@ -1358,41 +1828,51 @@ def generate_single_scaffold(root: Path, kind: str, name: str, output_rel: str) 
 
 def generate_hexagonal_suite(root: Path, lang: str, name: str, output_dir_rel: str) -> Dict[str, Any]:
     """
-    Scaffolds a complete, cohesive Hexagonal Transport Suite:
-      1. Shared Security & Domain Contracts (`contracts.py` or `contracts.ts`)
-      2. Thin REST API Adapter (`api_router.py` or `api_router.ts`)
-      3. Hardened MCP Server (`mcp_server.py` or `mcp_server.ts`)
-      4. Agent-Native POSIX CLI (`cli_main.py` or `cli_main.ts`)
+    Scaffolds a complete, cohesive Hexagonal Transport Suite in python, ts, js, go, or rust:
+      1. Shared Security & Domain Contracts
+      2. Thin REST API Adapter
+      3. Hardened MCP Server
+      4. Agent-Native POSIX CLI
     """
+    resolved_lang = resolve_blueprint_language(root, None if lang == "auto" else lang)
     handshake = load_backend_handshake(root)
     services = [s.get("name") for s in handshake.get("domain_services", [])[:6] if s.get("name")]
     clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "-", name.strip())
     target_dir = (root / output_dir_rel).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    ext = "py" if lang == "python" else "ts"
+    ext_map = {"python": "py", "ts": "ts", "js": "mjs", "go": "go", "rust": "rs"}
+    ext = ext_map.get(resolved_lang, "py")
     file_map = {
-        f"contracts.{ext}": f"contracts-{lang}",
-        f"api_router.{ext}": f"api-{lang}",
-        f"mcp_server.{ext}": f"mcp-{lang}",
-        f"cli_main.{ext}": f"cli-{lang}",
+        f"contracts.{ext}": f"contracts-{resolved_lang}",
+        f"api_router.{ext}": f"api-{resolved_lang}",
+        f"mcp_server.{ext}": f"mcp-{resolved_lang}",
+        f"cli_main.{ext}": f"cli-{resolved_lang}",
     }
 
     created_files: List[str] = []
     for fname, template_kind in file_map.items():
         fpath = target_dir / fname
-        fpath.write_text(render_template(template_kind, clean_name, services), encoding="utf-8")
+        rendered = render_extra_lang_template(template_kind, clean_name, services)
+        if rendered is None:
+            rendered = render_template(template_kind, clean_name, services)
+        fpath.write_text(rendered, encoding="utf-8")
         created_files.append(fpath.relative_to(root).as_posix())
 
-    if lang == "python":
+    if resolved_lang == "python":
         init_file = target_dir / "__init__.py"
         if not init_file.exists():
             init_file.write_text('"""Hexagonal Transport Adapters Suite."""\n', encoding="utf-8")
             created_files.append(init_file.relative_to(root).as_posix())
+    elif resolved_lang == "rust":
+        mod_file = target_dir / "mod.rs"
+        if not mod_file.exists():
+            mod_file.write_text("pub mod contracts;\npub mod api_router;\npub mod mcp_server;\npub mod cli_main;\n", encoding="utf-8")
+            created_files.append(mod_file.relative_to(root).as_posix())
 
     return {
         "status": "hexagonal_suite_created",
-        "language": lang,
+        "language": resolved_lang,
         "suite_name": clean_name,
         "output_directory": target_dir.relative_to(root).as_posix(),
         "files_created": created_files,
@@ -1794,14 +2274,29 @@ def main() -> int:
     parser.add_argument("--audit-api", action="store_true", help="Run 7 API controller, auth, SSRF, and RFC 9457 checks")
     parser.add_argument("--audit-cli", action="store_true", help="Run 6 CLI shell-injection, env-leak, workspace, and --json checks")
     parser.add_argument(
+        "--lang",
+        choices=["python", "ts", "js", "go", "rust"],
+        default=None,
+        help="Target language for --scaffold or --scaffold-suite (defaults to .agent/project-blueprint.json tech_stack)"
+    )
+    parser.add_argument(
         "--scaffold",
-        choices=["contracts-python", "api-python", "mcp-python", "cli-python", "contracts-ts", "api-ts", "mcp-ts", "cli-ts"],
+        choices=[
+            "contracts", "api", "mcp", "cli",
+            "contracts-python", "api-python", "mcp-python", "cli-python",
+            "contracts-ts", "api-ts", "mcp-ts", "cli-ts",
+            "contracts-js", "api-js", "mcp-js", "cli-js",
+            "contracts-go", "api-go", "mcp-go", "cli-go",
+            "contracts-rust", "api-rust", "mcp-rust", "cli-rust",
+        ],
         help="Scaffold a single hardened transport module"
     )
     parser.add_argument(
         "--scaffold-suite",
-        choices=["python", "ts"],
-        help="Scaffold a complete 4-file unified Hexagonal Suite (contracts + API + MCP + CLI)"
+        nargs="?",
+        const="auto",
+        choices=["auto", "python", "ts", "js", "go", "rust"],
+        help="Scaffold a complete 4-file unified Hexagonal Suite (python|ts|js|go|rust, or 'auto' from blueprint)"
     )
     parser.add_argument("--name", type=str, default="sentinel-gateway", help="Service/suite name for scaffolding")
     parser.add_argument("--output", type=str, help="Relative output file path for --scaffold")
@@ -1848,7 +2343,8 @@ def main() -> int:
         return 0
 
     if args.scaffold_suite:
-        res = generate_hexagonal_suite(root, args.scaffold_suite, args.name, args.output_dir)
+        suite_lang = args.lang if args.lang else args.scaffold_suite
+        res = generate_hexagonal_suite(root, suite_lang, args.name, args.output_dir)
         print(json.dumps(res, indent=2))
         return 0
 
@@ -1856,7 +2352,7 @@ def main() -> int:
         if not args.output:
             print(json.dumps({"error": "--scaffold requires --output <relative_file_path>"}), file=sys.stderr)
             return 1
-        res = generate_single_scaffold(root, args.scaffold, args.name, args.output)
+        res = generate_single_scaffold(root, args.scaffold, args.name, args.output, lang_override=args.lang)
         print(json.dumps(res, indent=2))
         return 0
 

@@ -1,13 +1,13 @@
 # Git Push & Dual-Changelog Governor (`git-push-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Interactive Git push orchestrator and idempotent dual-changelog synchronizer (`v2.0.0`) integrated natively with `semver-governor` (`.agent/semver-ledger.json`) and `version-sync`.
+Interactive Git push orchestrator and case-insensitive dual-changelog synchronizer (`v2.1.0`) integrated natively with `semver-governor` (`.agent/semver-ledger.json`) and `version-sync`.
 
 ---
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Deterministic Universal Theme, Style & 100% Responsive Architecture Governor (v2.1.0).
-Strictly governs 'light' and 'dark' themes with automatic OS/Browser preference detection ('system' default)
-until manual user override, inside a user-selected '/styles/' or '/themes/' master directory,
-and enforces 100% responsive mobile/tablet/desktop compliance plus library/aesthetic-agnostic 60fps UX motion polish.
+Deterministic Universal Theme, Style & 100% Responsive Architecture Governor (v2.2.0).
+Supports selectable theme policies ('dual-os', 'dark-only', 'light-only', 'multi-theme') with
+automatic OS/Browser preference detection ('system' default) inside a user-selected '/styles/' or
+'/themes/' master directory, and enforces 100% responsive mobile/tablet/desktop compliance plus
+library/aesthetic-agnostic 60fps UX motion polish.
 
 Subsystems:
 1. Interactive Folder ('styles' | 'themes') & Light/Dark Configurator (--configure)
@@ -27,6 +28,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 ALLOWED_FOLDER_NAMES: Tuple[str, str] = ("styles", "themes")
 ALLOWED_THEMES: Tuple[str, str] = ("light", "dark")
+VALID_THEME_POLICIES: Tuple[str, ...] = ("dual-os", "dark-only", "light-only", "multi-theme")
 
 REQUIRED_SUBFOLDERS: List[str] = [
     "tokens",
@@ -807,7 +809,8 @@ def configure_project_themes(
     root: Path,
     folder_name: str,
     primary_raw: str,
-    modes_raw: str = "both"
+    modes_raw: str = "both",
+    theme_policy: Optional[str] = None
 ) -> Dict[str, Any]:
     if folder_name not in ALLOWED_FOLDER_NAMES:
         return {
@@ -817,28 +820,61 @@ def configure_project_themes(
         }
 
     primary_id = primary_raw.strip().lower()
-    if primary_id not in ALLOWED_THEMES:
+    if primary_id not in ALLOWED_THEMES and (theme_policy or "") != "multi-theme":
         return {
             "status": "error",
             "code": "INVALID_PRIMARY_THEME",
-            "message": f"Primary reference theme must be strictly 'light' or 'dark' (received '{primary_raw}')."
+            "message": f"Primary reference theme must be 'light' or 'dark' (received '{primary_raw}')."
         }
 
+    # Resolve selectable theme policy (explicit flag -> blueprint -> derived from --modes)
+    bp_policy = None
+    bp_path = root / ".agent" / "project-blueprint.json"
+    if not theme_policy and bp_path.is_file():
+        try:
+            bp = json.loads(bp_path.read_text(encoding="utf-8"))
+            cand = bp.get("design_preferences", {}).get("theme_policy")
+            if cand in VALID_THEME_POLICIES:
+                bp_policy = cand
+        except Exception:
+            pass
+
     mode_clean = modes_raw.strip().lower()
-    if mode_clean in ("both", "all", "light,dark", "dark,light", "ambos"):
-        enabled_themes = ["light", "dark"]
-    elif mode_clean in ("light", "light-only"):
-        enabled_themes = ["light"]
-        primary_id = "light"
-    elif mode_clean in ("dark", "dark-only"):
-        enabled_themes = ["dark"]
-        primary_id = "dark"
-    else:
+    resolved_policy = theme_policy or bp_policy
+    if not resolved_policy:
+        if mode_clean in ("dark", "dark-only"):
+            resolved_policy = "dark-only"
+        elif mode_clean in ("light", "light-only"):
+            resolved_policy = "light-only"
+        else:
+            resolved_policy = "dual-os"
+
+    if resolved_policy not in VALID_THEME_POLICIES:
         return {
             "status": "error",
-            "code": "INVALID_MODES",
-            "message": "Modes must be 'both' (light + dark with OS auto-detect), 'light', or 'dark'."
+            "code": "INVALID_THEME_POLICY",
+            "message": f"Theme policy must be one of {VALID_THEME_POLICIES}."
         }
+
+    if resolved_policy == "dark-only":
+        enabled_themes = ["dark"]
+        primary_id = "dark"
+    elif resolved_policy == "light-only":
+        enabled_themes = ["light"]
+        primary_id = "light"
+    elif resolved_policy == "multi-theme":
+        enabled_themes = ["light", "dark"]
+    else:  # dual-os
+        if mode_clean in ("light", "light-only"):
+            enabled_themes = ["light"]
+            primary_id = "light"
+            resolved_policy = "light-only"
+        elif mode_clean in ("dark", "dark-only"):
+            enabled_themes = ["dark"]
+            primary_id = "dark"
+            resolved_policy = "dark-only"
+        else:
+            enabled_themes = ["light", "dark"]
 
     presets = load_themes_presets().get("themes", {})
     workspaces = discover_ui_workspaces(root, folder_name=folder_name)
@@ -866,9 +902,10 @@ def configure_project_themes(
 
     both_active = ("light" in enabled_themes and "dark" in enabled_themes)
     config_payload = {
-        "schema_version": "2.0.0",
+        "schema_version": "2.2.0",
         "configured_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "canonical_folder_name": folder_name,
+        "theme_policy": resolved_policy,
         "required_subfolders": REQUIRED_SUBFOLDERS,
         "primary_theme": primary_id,
         "enabled_themes": enabled_themes,
@@ -885,6 +922,7 @@ def configure_project_themes(
         "status": "configured",
         "config_path": str(cpath.relative_to(root)),
         "canonical_folder_name": folder_name,
+        "theme_policy": resolved_policy,
         "primary_theme": primary_id,
         "enabled_themes": enabled_themes,
         "default_theme_behavior": config_payload["default_theme_behavior"],
@@ -1350,7 +1388,8 @@ def audit_domain_themes(
     style_dir: Path,
     primary_theme: str,
     enabled_themes: List[str],
-    min_contrast: float = 4.5
+    min_contrast: float = 4.5,
+    theme_policy: str = "dual-os"
 ) -> Dict[str, Any]:
     missing_subfolders = [sf for sf in REQUIRED_SUBFOLDERS if not (style_dir / sf).is_dir()]
     responsive_css_present = (style_dir / "layouts" / "responsive.css").exists()
@@ -1363,10 +1402,20 @@ def audit_domain_themes(
             "message": f"Primary theme file '{primary_file.relative_to(root)}' does not exist."
         }
 
-    extra_unauthorized = [
-        f.name for f in sorted(themes_dir.glob("*.json"))
-        if f.stem not in ALLOWED_THEMES
-    ]
+    discovered_ids = [f.stem for f in sorted(themes_dir.glob("*.json"))]
+    if theme_policy == "multi-theme":
+        extra_unauthorized = []
+        themes_to_audit = sorted(list(set(enabled_themes) | set(discovered_ids)))
+    elif theme_policy in ("dark-only", "light-only"):
+        allowed_single = ["dark"] if theme_policy == "dark-only" else ["light"]
+        extra_unauthorized = []
+        themes_to_audit = allowed_single
+    else:
+        extra_unauthorized = [
+            f.name for f in sorted(themes_dir.glob("*.json"))
+            if f.stem not in ALLOWED_THEMES
+        ]
+        themes_to_audit = enabled_themes
 
     try:
         primary_raw = json.loads(primary_file.read_text(encoding="utf-8"))
@@ -1377,7 +1426,7 @@ def audit_domain_themes(
     discrepancies: Dict[str, Any] = {}
     theme_progress: Dict[str, Any] = {}
 
-    for tid in enabled_themes:
+    for tid in themes_to_audit:
         tfile = themes_dir / f"{tid}.json"
         if not tfile.exists():
             discrepancies[tid] = {
@@ -1474,7 +1523,12 @@ def run_full_audit(root: Path, skip_code_scans: bool = False) -> Tuple[int, Dict
 
     folder_name = config.get("canonical_folder_name", "styles")
     primary_theme = config["primary_theme"]
+    theme_policy = config.get("theme_policy", "dual-os")
     enabled_themes = config.get("enabled_themes", ["light", "dark"])
+    if theme_policy == "dark-only":
+        enabled_themes = ["dark"]
+    elif theme_policy == "light-only":
+        enabled_themes = ["light"]
     min_contrast = float(config.get("wcag_min_contrast", 4.5))
 
     workspaces = discover_ui_workspaces(root, folder_name=folder_name)
@@ -1483,7 +1537,10 @@ def run_full_audit(root: Path, skip_code_scans: bool = False) -> Tuple[int, Dict
 
     for domain, info in workspaces.items():
         style_dir = root / info["master_dir"]
-        rep = audit_domain_themes(root, style_dir, primary_theme, enabled_themes, min_contrast=min_contrast)
+        rep = audit_domain_themes(
+            root, style_dir, primary_theme, enabled_themes,
+            min_contrast=min_contrast, theme_policy=theme_policy
+        )
         if rep.get("status") != "synced":
             all_ok = False
         overall[domain] = {
@@ -1503,6 +1560,7 @@ def run_full_audit(root: Path, skip_code_scans: bool = False) -> Tuple[int, Dict
     payload = {
         "status": "synced" if final_ok else "action_required",
         "canonical_folder_name": folder_name,
+        "theme_policy": theme_policy,
         "primary_theme": primary_theme,
         "enabled_themes": enabled_themes,
         "default_theme_behavior": config.get("default_theme_behavior", "system"),
@@ -1604,13 +1662,14 @@ def apply_theme_patch(root: Path, domain_target: str, theme_id: str, patch_json_
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic Universal Theme, Style, 100%% Responsive & 60fps Motion Governor v2.1.0"
+        description="Deterministic Universal Theme, Style, 100%% Responsive & 60fps Motion Governor v2.2.0"
     )
     parser.add_argument("--root", type=str, default=".", help="Project root path")
     parser.add_argument("--list-themes", action="store_true", help="List the official light and dark presets")
-    parser.add_argument("--configure", action="store_true", help="Configure master folder ('styles' or 'themes'), modes, and primary reference theme")
+    parser.add_argument("--configure", action="store_true", help="Configure master folder ('styles' or 'themes'), policy, modes, and primary reference theme")
     parser.add_argument("--folder-name", type=str, default="styles", choices=["styles", "themes"], help="Canonical visual root folder name ('styles' or 'themes')")
     parser.add_argument("--modes", type=str, default="both", choices=["both", "light", "dark"], help="Enable 'both' (light + dark with OS auto-detect), 'light', or 'dark'")
+    parser.add_argument("--theme-policy", type=str, default=None, choices=list(VALID_THEME_POLICIES), help="Selectable theme policy: dual-os | dark-only | light-only | multi-theme")
     parser.add_argument("--primary", type=str, default="dark", choices=["light", "dark"], help="Primary reference theme ID ('light' or 'dark')")
     parser.add_argument("--normalize-dirs", action="store_true", help="Migrate stray .css files into canonical subfolders")
     parser.add_argument("--scan-hardcoded", action="store_true", help="Scan source files for hardcoded colors, inline styles, or raw Tailwind palettes")
@@ -1636,7 +1695,8 @@ def main() -> int:
             root,
             folder_name=args.folder_name,
             primary_raw=args.primary,
-            modes_raw=args.modes
+            modes_raw=args.modes,
+            theme_policy=args.theme_policy
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") == "configured" else 1

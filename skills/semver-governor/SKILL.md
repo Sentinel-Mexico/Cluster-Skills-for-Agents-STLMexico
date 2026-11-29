@@ -1,11 +1,11 @@
 ---
 name: semver-governor
-description: Polyglot Semantic Versioning (SemVer 2.0.0) and release lifecycle governor. Deterministically analyzes git diff impact, recommends and executes MAJOR.MINOR.PATCH or pre-release bumps across package.json, pyproject.toml, Cargo.toml, composer.json, and version.txt, enforces the post-1.0.0 production milestone, prevents version inflation via an active task-cycle ledger, and coordinates with version-sync and git-push-governor. Use at the end of a completed task cycle before committing or pushing.
+description: Polyglot Semantic Versioning (SemVer 2.0.0) and release lifecycle governor (v2.1.0). Deterministically analyzes git diff impact, recommends and executes MAJOR.MINOR.PATCH or pre-release bumps across package.json, pyproject.toml, Cargo.toml, pubspec.yaml, composer.json, version.txt, and .agent/semver-ledger.json without forcing package.json, enforces the post-1.0.0 milestone, prevents version inflation, and coordinates with version-sync and git-push-governor.
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/semver-governor"
   category: release-and-version-governance

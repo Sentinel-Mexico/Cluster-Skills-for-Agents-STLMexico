@@ -1,13 +1,13 @@
 # Universal Theme, Style & Responsive Governor (`theme-style-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Universal visual architecture, W3C design tokens, OS-adaptive `light`/`dark` theme parity, **100% Responsive Shield**, and **library/aesthetic-agnostic 60fps UX Motion & Zero-CLS Shield** (`v2.1.0`).
+Universal visual architecture, W3C design tokens, selectable `--theme-policy` (`dual-os | dark-only | light-only | multi-theme`), **100% Responsive Shield**, and **library/aesthetic-agnostic 60fps UX Motion & Zero-CLS Shield** (`v2.2.0`).
 
 ---
 

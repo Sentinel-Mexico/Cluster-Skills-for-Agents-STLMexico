@@ -1,13 +1,13 @@
 # Gobernador Universal de Temas, Estilos y Responsividad (`theme-style-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-diseno-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador universal de arquitectura visual, Design Tokens W3C, paridad `light`/`dark` con detección automática del sistema operativo, **blindaje 100% responsivo** y **escudo de fluidez 60fps Zero-CLS agnóstico a librería y estética** (`v2.1.0`).
+Gobernador universal de arquitectura visual, Design Tokens W3C, `--theme-policy` seleccionable (`dual-os | dark-only | light-only | multi-theme`), **blindaje 100% responsivo** y **escudo de fluidez 60fps Zero-CLS agnóstico a librería y estética** (`v2.2.0`).
 
 ---
 

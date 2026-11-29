@@ -1,18 +1,18 @@
 ---
 name: readme-generator
-description: Generates or updates a production-grade root README.md (and optional bilingual mirror README.es.md / README.en.md) following Sentinel Mexico standards (Shields.io for-the-badge, complete overview, key features, Mermaid architecture, tech stack, and setup). Always prompts the user for target language and optional modules before writing. Activates when README.md is empty, upon explicit user request, or every 5 accumulated changelog entries. Strictly prohibited from triggering on version bumps (delegated to version-sync).
+description: Generates or updates a production-grade root README.md (and bilingual mirrors) resolving author, brand, and license dynamically from .agent/project-blueprint.json, LICENSE, or polyglot manifests instead of hardcoding Sentinel Mexico. Uses Shields.io for-the-badge, Mermaid architecture, and setup guides; activates on empty READMEs, user requests, or 5 changelog entries (excluding version bumps).
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/readme-generator"
   category: documentation-and-governance
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Polyglot README Generator (v2.0.0) Protocol
+# Universal Polyglot README Generator (v2.1.0) Protocol
 
 Produce and maintain institutional, token-optimized `README.md` documentation adhering to Sentinel Mexico standards (*ChronosID-Desktop* & *WhatsNexus-Desktop* layout) without reading the entire repository into the LLM context window.
 

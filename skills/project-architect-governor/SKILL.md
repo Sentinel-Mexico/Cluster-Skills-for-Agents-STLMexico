@@ -1,11 +1,11 @@
 ---
 name: project-architect-governor
-description: Universal multi-device project architect, repository template scaffolder, and relentless Grill-Me design-tree interviewer (v2.0.0 — successor to project-init). Determines whether the effort is a brand-new build, an adaptation, or an integration; discerns project typology (Website, WebApp, Mobile/Native App, Desktop App, API/Backend, Hybrid Ecosystem) and target form-factors (phone, tablet, desktop, Smart TV, smartwatch, or multi-device combinations); interviews the user via Frontier Rounds with Recommended Answers; and applies tailored repository templates that automatically adapt when i18n-governor (/locale/) and theme-style-governor (/styles/ or /themes/) are detected.
+description: Universal multi-device project architect, repository template scaffolder, and Grill-Me design-tree interviewer (v2.1.0) enforcing User-Choice Agnosticism via .agent/project-blueprint.json. Supports selectable brand_profile (author, brand, white-label, MIT/Apache/GPL/BSD/Proprietary), polyglot tech_stack manifests without forcing package.json, optional enabled_capabilities (i18n, theming, database, api, mcp, cli, ci_cd), and case-insensitive root governance files.
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/project-architect-governor"
   replaces: "project-init"
@@ -13,9 +13,9 @@ metadata:
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Project Architect & Grill-Me Governor (v2.0.0)
+# Universal Project Architect & Grill-Me Governor (v2.1.0)
 
-Stress-test project ideas through systematic **Design-Tree Grilling** and scaffold deterministic, multi-device repository structures that automatically integrate with `i18n-governor`, `theme-style-governor`, `semver-governor`, `version-sync`, and `readme-generator`.
+Stress-test project ideas through systematic **Design-Tree Grilling** and scaffold deterministic, **user-choice agnostic** repository structures recorded in `.agent/project-blueprint.json`, integrating optionally with `i18n-governor`, `theme-style-governor`, `semver-governor`, `version-sync`, and `readme-generator`.
 
 ---
 
@@ -103,29 +103,28 @@ Present the `frontier_questions` returned by `--grill-tree` (each with its **`re
 
 ---
 
-## Stage 3: Deterministic Template Scaffolding & Governor Handshake
-Once the grilling frontier is settled, execute `--scaffold` to build the repository template and automatically configure `i18n-governor` and `theme-style-governor`:
+## Stage 3: Deterministic Template Scaffolding & Blueprint Freedom
+Once the grilling frontier is settled, execute `--scaffold` to persist `.agent/project-blueprint.json` with complete freedom over identity, stack, and optional modules:
 
 ```bash
 python3 skills/project-architect-governor/scripts/architect_engine.py --scaffold \
   --mode <new|adaptation|integration> \
   --type <website|webapp|mobile_app|desktop_app|api_backend|hybrid_ecosystem> \
   --devices "<selected_devices>" \
-  --primary-lang <es|en|...> \
-  --target-langs "<code1,code2,...>" \
-  --style-folder <styles|themes> \
-  --theme-modes <both|light|dark> \
-  --primary-theme <dark|light> \
-  --summary "<concise description>" \
-  --glossary '<optional JSON dictionary of domain terms>'
+  --author "<Author Name>" --brand "<Brand or White-Label>" --license <MIT|Apache-2.0|GPL-3.0|BSD-3-Clause|Proprietary|Custom> \
+  --lang <typescript|python|go|rust|dart|php|...> --framework "<framework>" --manifest auto \
+  --capabilities "i18n=true,theming=true,api=true,cli=false,database=false,mcp=false,ci_cd=false" \
+  --primary-lang <es|en|fr|...> --target-langs "<code1,code2,...>" \
+  --style-folder <styles|themes> --theme-policy <dual-os|dark-only|light-only|multi-theme> \
+  --primary-theme <dark|light> --summary "<concise description>"
 ```
 
-### What `--scaffold` Executes Deterministically:
-1. **Git & Branch Invariants:** Initializes Git (if needed) and guarantees both `main` (production) and `dev` (development) branches exist.
-2. **Project-Type Template + Device Overlays:** Applies the exact `/src/` directory structure for the chosen `--type` (including mandatory `img/`, `video/`, `audio/`, `icons/`) plus device-specific directories (`tv-leanback/`, `watch-glanceable/`, `layouts/split-view/`, `navigation/bottom-tabs/`).
-3. **`i18n-governor` Structural Adaptation:** Creates `/locale/` in every active workspace and invokes `i18n_manager.py --configure` to provision `<primary>.json` and all selected target language files.
-4. **`theme-style-governor` Structural Adaptation:** When `theme-style-governor` is detected on a UI project, replaces generic style folders with the canonical `/<styles|themes>/` 7-subfolder architecture (`tokens/`, `themes/` [`light.json` & `dark.json`], `base/`, `layouts/` [`responsive.css` + `device-tv-10ft.css`, `device-watch-glanceable.css`, `device-tablet.css`, `device-phone.css`], `components/`, `utilities/`, `adapters/`) and compiles `index.css`.
-5. **Root Artifacts & Blueprint:** Creates `package.json` at `1.0.0` (if no manifest exists), `changelog.md`, `changelog-dev.md`, `GLOSSARY.md` (if domain terms were settled), `.gitignore`, and saves `.agent/project-blueprint.json`.
+### User-Choice Agnosticism Guarantees (`.agent/project-blueprint.json` v2.1.0):
+1. **`brand_profile` Independence:** Uses user-specified `author_name`, `brand_name`, `custom_brand_terms`, and `license` (`MIT`, `Apache-2.0`, `GPL-3.0`, `BSD-3-Clause`, `Proprietary`, `Custom`). Never hardcodes `"Sentinel Mexico"` into user projects.
+2. **Polyglot `tech_stack`:** Supports `TypeScript`, `JavaScript`, `Python`, `Go`, `Rust`, `C#/.NET`, `Java`, `Kotlin`, `Swift`, `Dart/Flutter`, `PHP`, `Ruby`, `Elixir`, `C/C++`, `Zig`, or `Custom`, provisioning native manifests (`pyproject.toml`, `Cargo.toml`, `go.mod`, `pubspec.yaml`, `composer.json`, `version.txt`, `package.json`) without forcing `package.json` on non-Node stacks.
+3. **Optional `enabled_capabilities`:** Toggle `i18n`, `theming`, `database`, `api`, `mcp`, `cli`, and `ci_cd`. When `"i18n": false` or `"theming": false`, neither `/locale/` nor `/styles/` is created or required by `--doctor`.
+4. **Case-Insensitive Root Files:** Respects existing `README.md`/`readme.md`, `CHANGELOG.md`/`changelog.md`, and `CHANGELOG-dev.md`/`changelog-dev.md` on disk, defaulting to uppercase `README.md`, `CHANGELOG.md`, and `CHANGELOG-dev.md` when absent.
+5. **Optional Governor Handshakes:** Invokes `i18n-governor` and `theme-style-governor` (passing `--theme-policy`) only when the corresponding capability and project surface require them.
 
 ---
 

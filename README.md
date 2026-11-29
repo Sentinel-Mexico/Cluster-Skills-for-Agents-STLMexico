@@ -1,6 +1,6 @@
 # Sentinel Mexico · Official Agent Skills Cluster
 
-[![Version](https://img.shields.io/badge/version-2.17.0-blue?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/version-2.18.0-blue?style=for-the-badge)](package.json)
 [![AgentSkills](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge&logo=sparkles&logoColor=white)](https://agentskills.io)
 [![NodeJS](https://img.shields.io/badge/Node.js-v20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -27,26 +27,27 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 - **Machine-Readable Registry:** All skills and categories are tracked in [`catalog.json`](catalog.json), validated against [`catalog.schema.json`](catalog.schema.json), and indexed in [`skills/README.md`](skills/README.md).
 - **24-Hour Update Check Gate:** Governance skills include deterministic `check_update.py` runners with local caching and silent offline fallbacks.
 - **Cross-Platform Deployment:** [`scripts/install-skill.sh`](scripts/install-skill.sh) deploys skills via symlink or copy across 40+ provider targets with automatic `.agents/skills/` deduplication.
-- **Canonical Skills Catalog (16 Active Skills):**
+- **Canonical Skills Catalog (17 Active Skills):**
 
 | Skill | Category | Version | Purpose |
 | :--- | :--- | :--- | :--- |
-| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.1.0` | Hexagonal transport scaffolder, 21-rule security auditor, `/llms.txt`/`.md` doc reach (`--reach-doc`), and missing MCP client discovery (`--check-mcp-reach`). |
-| [`artisan-web-design`](skills/artisan-web-design/README.md) ([SKILL](skills/artisan-web-design/SKILL.md)) | `diseno` | `1.1.0` | Anti-AI-slop web design, 18 curated archetypes, OKLCH/modern web APIs, 19-signal firewall, 16:9 HTML slide decks (`--scaffold-slides`), stdlib `.pptx` converter, and `--lint`/`--lint-slides`. |
+| [`api-mcp-cli-architect`](skills/api-mcp-cli-architect/README.md) ([SKILL](skills/api-mcp-cli-architect/SKILL.md)) | `arquitectura` | `1.2.0` | Polyglot hexagonal transport scaffolder (`--lang python\|ts\|js\|go\|rust`), 21-rule security auditor, `/llms.txt`/`.md` doc reach (`--reach-doc`), and missing MCP client discovery (`--check-mcp-reach`). |
+| [`artisan-web-design`](skills/artisan-web-design/README.md) ([SKILL](skills/artisan-web-design/SKILL.md)) | `diseno` | `1.2.0` | Anti-AI-slop web design with optional archetypes (`--archetype custom`, `--brand-override`), UI library/font freedom, OKLCH/modern web APIs, 16:9 HTML slide decks, and Zip-Bomb/Zip-Slip hardened `.pptx` converter. |
 | [`backend-core-governor`](skills/backend-core-governor/README.md) ([SKILL](skills/backend-core-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Backend core governor for 100% `.env.example` parity, client-secret boundary, ORM/SQL safety, anti-mock purge, and `.agent/backend-ledger.json` handshake. |
+| [`cluster-sync-governor`](skills/cluster-sync-governor/README.md) ([SKILL](skills/cluster-sync-governor/SKILL.md)) | `gobernanza` | `1.0.0` | Cluster catalog version reconciliation (`--reconcile-catalog --auto-fix`) across `SKILL.md`, `check_update.py`, and `catalog.json`, plus semantic trigger-collision auditor (`--audit-triggers`). |
 | [`db-migration-governor`](skills/db-migration-governor/README.md) ([SKILL](skills/db-migration-governor/SKILL.md)) | `arquitectura` | `1.0.0` | Schema diffing, 10-rule zero-downtime DDL & data-security firewall, and mandatory executable `UP`/`ROLLBACK` SQL compiler via `.agent/db-schema-ledger.json`. |
-| [`git-push-governor`](skills/git-push-governor/README.md) ([SKILL](skills/git-push-governor/SKILL.md)) | `gobernanza` | `2.0.0` | Interactive Git push coordinator and idempotent dual-changelog synchronizer linked to `.agent/semver-ledger.json`. |
-| [`i18n-governor`](skills/i18n-governor/README.md) ([SKILL](skills/i18n-governor/SKILL.md)) | `localizacion` | `2.0.0` | Universal i18n governor with 51-language catalog, `/locale/` normalization, `--scan-hardcoded`, and 100% parity auditing. |
-| [`project-architect-governor`](skills/project-architect-governor/README.md) ([SKILL](skills/project-architect-governor/SKILL.md)) | `arquitectura` | `2.0.0` | Multi-device project architect and `grill-me` decision-tree interviewer (`new`/`adaptation`/`integration`, 6 templates, 5 device overlays, automatic `i18n-governor` & `theme-style-governor` handshake). |
-| [`readme-generator`](skills/readme-generator/README.md) ([SKILL](skills/readme-generator/SKILL.md)) | `documentacion` | `2.0.0` | Polyglot README generator (EN/ES/Bilingual) with `for-the-badge` Shields.io, 5-changelog cadence, custom block preservation, and `--verify`. |
+| [`git-push-governor`](skills/git-push-governor/README.md) ([SKILL](skills/git-push-governor/SKILL.md)) | `gobernanza` | `2.1.0` | Interactive Git push coordinator and case-insensitive idempotent dual-changelog synchronizer (`CHANGELOG.md`/`CHANGELOG-dev.md`) linked to `.agent/semver-ledger.json`. |
+| [`i18n-governor`](skills/i18n-governor/README.md) ([SKILL](skills/i18n-governor/SKILL.md)) | `localizacion` | `2.1.0` | Universal i18n governor supporting any `--source-locale`, `.agent/project-blueprint.json` `custom_brand_terms` whitelisting, 51-language + BCP-47 catalog, `/locale/` normalization, and 100% parity auditing. |
+| [`project-architect-governor`](skills/project-architect-governor/README.md) ([SKILL](skills/project-architect-governor/SKILL.md)) | `arquitectura` | `2.1.0` | Multi-device project architect and `grill-me` interviewer governed by `.agent/project-blueprint.json` with selectable `brand_profile`, polyglot `tech_stack`, optional `enabled_capabilities`, and case-insensitive root docs. |
+| [`readme-generator`](skills/readme-generator/README.md) ([SKILL](skills/readme-generator/SKILL.md)) | `documentacion` | `2.1.0` | Polyglot README generator resolving author, brand, and license dynamically from `.agent/project-blueprint.json` and `LICENSE`, with `for-the-badge` Shields.io, 5-change cadence, and `--verify`. |
 | [`sec-perf-governor`](skills/sec-perf-governor/README.md) ([SKILL](skills/sec-perf-governor/SKILL.md)) | `seguridad` | `1.0.0` | Deterministic security auditor & performance governor with additive coverage ledger (`.agent/sec-perf-ledger.json`), tri-state verdicts, UX invariant, and approval gate. |
-| [`semver-governor`](skills/semver-governor/README.md) ([SKILL](skills/semver-governor/SKILL.md)) | `gobernanza` | `2.0.0` | Polyglot SemVer 2.0.0 engine with `git diff` impact analysis, `>= 1.0.0` milestone graduation, anti-inflation ledger, and rollback. |
+| [`semver-governor`](skills/semver-governor/README.md) ([SKILL](skills/semver-governor/SKILL.md)) | `gobernanza` | `2.1.0` | Polyglot SemVer 2.0.0 engine (`pyproject.toml`, `Cargo.toml`, `pubspec.yaml`, `composer.json`, `version.txt`, `.agent/semver-ledger.json`) without forcing `package.json`, `git diff` impact analysis, and rollback. |
 | [`seo-aeo-geo-content-architect`](skills/seo-aeo-geo-content-architect/README.md) ([SKILL](skills/seo-aeo-geo-content-architect/SKILL.md)) | `contenido` | `1.0.0` | SEO, AEO, and GEO content architect with RAG chunking checks, GEO-bench density rules, JSON-LD `@graph` validator, and `robots.txt`/`llms.txt` governance. |
 | [`spec-lock-governor`](skills/spec-lock-governor/README.md) ([SKILL](skills/spec-lock-governor/SKILL.md)) | `gobernanza` | `1.1.0` | Feature-freeze, AST/polyglot contract invariant locker, ADRs (`--record-adr`), cross-session handoff compiler (`.agent/CONTEXT_HANDOFF.md`), and control-plane shield. |
-| [`theme-style-governor`](skills/theme-style-governor/README.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.1.0` | Universal visual architecture (`styles/` or `themes/`), OS-adaptive `light`/`dark` parity, WCAG AA contrast, zero-hardcoding & responsive scanners, and 60fps Zero-CLS motion (`--scan-motion`). |
+| [`theme-style-governor`](skills/theme-style-governor/README.md) ([SKILL](skills/theme-style-governor/SKILL.md)) | `diseno` | `2.2.0` | Universal visual architecture (`styles/` or `themes/`) with selectable `--theme-policy` (`dual-os\|dark-only\|light-only\|multi-theme`), WCAG AA contrast, zero-hardcoding & responsive scanners, and 60fps Zero-CLS motion (`--scan-motion`). |
 | [`token-economy-governor`](skills/token-economy-governor/README.md) ([SKILL](skills/token-economy-governor/SKILL.md)) | `gobernanza` | `1.4.0` | Bidirectional token governor for incremental DSM topology maps, persistent AST CodeLedger & `--read-symbol`, SHA-256 quarantined script delegation, `--handoff`/`--resume`, and `--turn-summary`. |
-| [`version-sync`](skills/version-sync/README.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.0.0` | Universal version synchronizer and drift auditor reading `.agent/semver-ledger.json` while shielding historical changelogs and lockfiles. |
-| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.3.0` | Runtime verification gate, anti-slop firewall, strict `ub-mode` (`--ub-gate`, `CRAP < 10`, `--mutate-check`, `--audit-minimal-edit`, `--audit-assertions`), TDD (`--audit-tdd`), `--smoke-build`, Playwright E2E, and circuit breaker. |
+| [`version-sync`](skills/version-sync/README.md) ([SKILL](skills/version-sync/SKILL.md)) | `automatizacion` | `2.1.0` | Universal polyglot version synchronizer connected to `.agent/semver-ledger.json`, `pubspec.yaml`, `pyproject.toml`, `Cargo.toml`, `composer.json`, and `version.txt` while shielding historical changelogs and lockfiles. |
+| [`vibe-verify-governor`](skills/vibe-verify-governor/README.md) ([SKILL](skills/vibe-verify-governor/SKILL.md)) | `calidad` | `1.4.0` | `shell=False` runtime verification gate, anti-slop firewall, strict `ub-mode` (`--ub-gate`, `CRAP < 10`, `--mutate-check`), polyglot TDD (Python, TS/JS, Go, Rust), `--smoke-build`, flexible E2E (Playwright, Cypress, `--e2e-cmd`), and circuit breaker. |
 
 ---
 
@@ -54,10 +55,11 @@ Every skill in the catalog follows progressive disclosure, deterministic JSON ve
 
 ```mermaid
 flowchart TD
-    Agent["AI Coding Agent (Antigravity / Claude Code / Cursor)"] --> TokenGov["token-economy-governor (DSM Topology & Vault)"]
-    TokenGov --> SpecLock["spec-lock-governor (Contract Freeze & Anti-Regression)"]
-    SpecLock --> Domain["Domain Skills (artisan-web-design / backend-core / db-migration / api-mcp-cli / seo-aeo-geo / i18n)"]
-    Domain --> Verify["vibe-verify-governor (Runtime Gate & Circuit Breaker)"]
+    Agent["AI Coding Agent (Antigravity / Claude Code / Cursor)"] --> TokenGov["token-economy-governor (DSM Topology & CodeLedger)"]
+    TokenGov --> ArchGov["project-architect-governor (.agent/project-blueprint.json)"]
+    ArchGov --> SpecLock["spec-lock-governor (Contract Freeze & Anti-Regression)"]
+    SpecLock --> Domain["Domain Builders (artisan-web-design / theme-style-governor / backend-core / db-migration / api-mcp-cli / seo-aeo-geo / i18n)"]
+    Domain --> Verify["vibe-verify-governor (shell=False Gate & Circuit Breaker)"]
     Domain --> SecPerf["sec-perf-governor (Additive Security & Perf Audit)"]
     Verify --> Semver["semver-governor (.agent/semver-ledger.json)"]
     SecPerf --> Semver
@@ -65,7 +67,8 @@ flowchart TD
     Semver --> Readme["readme-generator (5-Change Cadence & --verify)"]
     Sync --> Push["git-push-governor (Atomic Commit & Push)"]
     Readme --> Push
-    Validate["scripts/validate-skills.sh"] -. "Schema & Line Gate" .-> Catalog["catalog.json & skills/*/SKILL.md"]
+    ClusterSync["cluster-sync-governor (--reconcile-catalog & --audit-triggers)"] -. "17-Skill Parity & Trigger Shield" .-> Catalog["catalog.json & skills/*/SKILL.md"]
+    Validate["scripts/validate-skills.sh"] -. "Schema & Line Gate" .-> Catalog
 ```
 
 - **Zero External Dependencies:** All skill scripts execute purely on Python 3 standard library and POSIX Bash, eliminating third-party supply-chain risk during runtime execution.
@@ -85,6 +88,7 @@ Cluster-Skills-for-Agents-STLMexico/
 │   ├── api-mcp-cli-architect/
 │   ├── artisan-web-design/
 │   ├── backend-core-governor/
+│   ├── cluster-sync-governor/
 │   ├── db-migration-governor/
 │   ├── git-push-governor/
 │   ├── i18n-governor/

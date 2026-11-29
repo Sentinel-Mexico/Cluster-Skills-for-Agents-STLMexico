@@ -29,6 +29,7 @@ MANIFEST_PRIORITY = [
     "package.json",
     "pyproject.toml",
     "Cargo.toml",
+    "pubspec.yaml",
     "composer.json",
     "version.txt",
     "VERSION",
@@ -83,6 +84,10 @@ def read_version_from_manifest(path: Path) -> Optional[str]:
         m = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
         return m.group(1).strip() if m else None
 
+    if name == "pubspec.yaml":
+        m = re.search(r'^\s*version\s*:\s*["\']?([^"\'\s+#]+)', content, re.MULTILINE)
+        return m.group(1).strip() if m else None
+
     if name in ("version.txt", "VERSION"):
         for line in content.splitlines():
             cleaned = line.strip().lstrip("vV")
@@ -109,6 +114,19 @@ def write_version_to_manifest(path: Path, new_version: str) -> bool:
     if name in ("pyproject.toml", "Cargo.toml"):
         updated, count = re.subn(
             r'^(\s*version\s*=\s*["\'])([^"\']+)(["\'])',
+            rf"\g<1>{new_version}\g<3>",
+            content,
+            count=1,
+            flags=re.MULTILINE
+        )
+        if count > 0:
+            path.write_text(updated, encoding="utf-8")
+            return True
+        return False
+
+    if name == "pubspec.yaml":
+        updated, count = re.subn(
+            r'^(\s*version\s*:\s*["\']?)([^"\'\s+#]+)(.*)$',
             rf"\g<1>{new_version}\g<3>",
             content,
             count=1,
@@ -372,35 +390,63 @@ def execute_bump(
     init_if_missing: bool = False
 ) -> Dict[str, Any]:
     manifests = discover_manifests(root, sync_all=sync_all_manifests)
-
-    if not manifests:
-        if init_if_missing:
-            default_pkg = root / "package.json"
-            default_pkg.write_text(
-                json.dumps({"name": root.name.lower(), "version": "1.0.0", "license": "MIT"}, indent=2) + "\n",
-                encoding="utf-8"
-            )
-            manifests = [default_pkg]
-        else:
-            return {
-                "status": "error",
-                "code": "MANIFEST_NOT_FOUND",
-                "message": "No supported version manifest found (package.json, pyproject.toml, Cargo.toml, composer.json, version.txt, VERSION). Pass --init-manifest to bootstrap one."
-            }
-
-    primary = manifests[0]
-    raw_current = read_version_from_manifest(primary)
-    if not raw_current:
-        return {
-            "status": "error",
-            "code": "VERSION_FIELD_MISSING",
-            "message": f"Could not extract a valid version string from {primary.name}."
-        }
-
     head_commit = get_head_commit(root)
     branch = get_current_branch(root)
     ledger = load_ledger(root)
     active_cycle = ledger.get("active_cycle")
+
+    if not manifests:
+        if init_if_missing:
+            bp_manifest = "version.txt"
+            bp_path = root / ".agent" / "project-blueprint.json"
+            if bp_path.is_file():
+                try:
+                    bp = json.loads(bp_path.read_text(encoding="utf-8"))
+                    m_choice = str(bp.get("tech_stack", {}).get("manifest", "version.txt")).strip()
+                    if m_choice in ("package.json", "version.txt", "VERSION"):
+                        bp_manifest = m_choice
+                except Exception:
+                    pass
+            else:
+                bp_manifest = "version.txt"
+            if bp_manifest == "package.json":
+                default_manifest = root / "package.json"
+                default_manifest.write_text(
+                    json.dumps({"name": root.name.lower(), "version": "1.0.0", "license": "MIT"}, indent=2) + "\n",
+                    encoding="utf-8"
+                )
+            else:
+                default_manifest = root / "version.txt"
+                default_manifest.write_text("1.0.0\n", encoding="utf-8")
+            manifests = [default_manifest]
+            raw_current = "1.0.0"
+        else:
+            # Polyglot ledger fallback when no root package manifest is present
+            ledger_ver = None
+            if active_cycle and active_cycle.get("new_version"):
+                ledger_ver = str(active_cycle["new_version"]).strip()
+            else:
+                hist = ledger.get("history", [])
+                for item in reversed(hist):
+                    if isinstance(item, dict) and (item.get("new_version") or item.get("restored_version")):
+                        ledger_ver = str(item.get("new_version") or item.get("restored_version")).strip()
+                        break
+            if not ledger_ver:
+                return {
+                    "status": "error",
+                    "code": "MANIFEST_NOT_FOUND",
+                    "message": "No supported version manifest or ledger history found. Pass --init-manifest to bootstrap version.txt."
+                }
+            raw_current = ledger_ver
+    else:
+        primary = manifests[0]
+        raw_current = read_version_from_manifest(primary)
+        if not raw_current:
+            return {
+                "status": "error",
+                "code": "VERSION_FIELD_MISSING",
+                "message": f"Could not extract a valid version string from {primary.name}."
+            }
 
     if (
         active_cycle
@@ -548,12 +594,20 @@ def get_status(root: Path) -> Dict[str, Any]:
     manifests = discover_manifests(root, sync_all=True)
     versions = {str(m.relative_to(root)): read_version_from_manifest(m) for m in manifests}
     ledger = load_ledger(root)
+    active = ledger.get("active_cycle")
+    fallback_version = active.get("new_version") if isinstance(active, dict) else None
+    if not fallback_version and not versions:
+        for item in reversed(ledger.get("history", [])):
+            if isinstance(item, dict) and (item.get("new_version") or item.get("restored_version")):
+                fallback_version = item.get("new_version") or item.get("restored_version")
+                break
     return {
         "status": "ok",
         "branch": get_current_branch(root),
         "head_commit": get_head_commit(root),
         "detected_manifests": versions,
-        "active_cycle": ledger.get("active_cycle"),
+        "authoritative_version": (next((v for v in versions.values() if v), None) or fallback_version or "1.0.0"),
+        "active_cycle": active,
         "history_entries": len(ledger.get("history", []))
     }
 

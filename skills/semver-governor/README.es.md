@@ -1,13 +1,13 @@
 # Gobernador Políglota SemVer (`semver-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador políglota de Versionado Semántico (**SemVer 2.0.0**) y ciclo de vida de releases (`v2.0.0`) con análisis de impacto en `git diff`, ledger anti-inflación y graduación a producción `>= 1.0.0`.
+Gobernador políglota de Versionado Semántico (**SemVer 2.0.0**) y ciclo de vida de releases (`v2.1.0`) con soporte nativo para `pyproject.toml`, `Cargo.toml`, `pubspec.yaml`, `composer.json`, `version.txt` y fallback al ledger sin exigir `package.json`.
 
 ---
 

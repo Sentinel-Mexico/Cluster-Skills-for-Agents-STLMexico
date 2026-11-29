@@ -1,13 +1,13 @@
 # API, MCP & CLI Architect (`api-mcp-cli-architect`)
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-arquitectura-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Deterministic hexagonal transport architect, security-first scaffolder (`--scaffold-suite` / `--scaffold`), 21-rule protocol auditor, external `/llms.txt`/`.md` documentation router (`--reach-doc`), and missing MCP client discovery engine (`--check-mcp-reach`) (`v1.1.0`).
+Deterministic polyglot hexagonal transport architect (`--lang python|ts|js|go|rust`), security-first scaffolder (`--scaffold-suite` / `--scaffold`), 21-rule protocol auditor, external `/llms.txt`/`.md` documentation router (`--reach-doc`), and missing MCP client discovery engine (`--check-mcp-reach`) (`v1.2.0`).
 
 ---
 

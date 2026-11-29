@@ -1,11 +1,11 @@
 ---
 name: vibe-verify-governor
-description: Deterministic runtime verification gate, anti-hallucination firewall, circuit-breaker rollback governor, strict ub-mode 3-phase engineering discipline (CRAP < 10 gate, minimal-edit diff churn guard, anti-tautological assertion strength audit, and shadow mutation testing), DRY duplication checks, closed-loop TDD workflow enforcement, root-deployable smoke builds, and headless Playwright E2E verification via .agent/verify-ledger.json before semver-governor or git-push-governor.
+description: Deterministic runtime verification gate (shell=False sandboxed runner + sanitized env), anti-hallucination firewall, circuit-breaker rollback governor, strict ub-mode 3-phase discipline (CRAP < 10 gate, minimal-edit diff churn, assertion strength, shadow mutation testing), DRY checks, polyglot TDD scaffolding (Python, TS/JS, Go _test.go, Rust #[cfg(test)]), root smoke builds, and flexible E2E (Playwright, Cypress, or --e2e-cmd) via .agent/verify-ledger.json.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.3.0"
+  version: "1.4.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/vibe-verify-governor"
   category: calidad
@@ -71,7 +71,7 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify -
    - **JSON / Schemas (`.json`)**: Strict `json.loads` validation.
    - **Shell (`.sh`)**: `bash -n` POSIX syntax validation.
    - **Rust / Go (`.rs`, `.go`)**: `cargo check` / `go vet` when manifests exist.
-4. **Sandboxed Test Execution (Optional `--test-cmd`):** Runs the command through a command-injection safety filter with a hard timeout (`--timeout`, default `60` seconds), archiving raw stdout/stderr in `.agent/recovery-vault/`.
+4. **Sandboxed Test Execution (Optional `--test-cmd`):** Runs commands strictly via `shell=False` + `shlex.split(cmd)` with a sanitized environment (stripping `SECRET`/`PRIVATE_KEY`/`PASSWORD`/`TOKEN`/`API_KEY`) and hard timeout (`--timeout`, default `60`s), archiving logs in `.agent/recovery-vault/`.
 
 ---
 
@@ -99,15 +99,17 @@ python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --verify -
 2. **Root-Deployable Smoke Build Gate (`--smoke-build`):**
    - Following the Sentinel Mexico **Root-Deployable First** golden rule, every project must compile and build cleanly from the repository root (`/`).
    - Execute `verify_engine.py --root . --smoke-build` to run `npx tsc --noEmit` + `npm run build` (or native Cargo/Go/Python root build), archiving verbose bundler output into `.agent/recovery-vault/` and recording `last_smoke_build` in `.agent/verify-ledger.json`.
-3. **Closed-Loop Playwright E2E Terminal Gate (`--e2e` & `--scaffold-e2e`):**
-   - For Web and Dashboard projects, verify runtime DOM rendering and zero console/page crashes via Playwright E2E:
+3. **Closed-Loop Flexible E2E Terminal Gate (`--e2e`, `--scaffold-e2e` & `--e2e-cmd`):**
+   - Supports Playwright (`playwright.config.*`), Cypress (`cypress.config.*`), or any custom runner specified via `--e2e-cmd "<cmd>"` (executed with `shell=False`):
      ```bash
      # Scaffold a hardened Playwright E2E smoke spec trapping console.error, pageerror & HTTP >= 500
      python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --scaffold-e2e
 
-     # Run Playwright E2E suite in closed terminal loop with recovery-vault digest
+     # Run Playwright/Cypress auto-detected E2E suite or custom --e2e-cmd
      python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --e2e
+     python3 skills/vibe-verify-governor/scripts/verify_engine.py --root . --e2e --e2e-cmd "npx cypress run"
      ```
+   - `--scaffold-test <file>` also generates polyglot test skeletons for **Go** (`_test.go`) and **Rust** (`#[cfg(test)]`) alongside Python and TypeScript/JavaScript.
 4. **Combined Circuit-Breaker Gate:** Combine `--verify --smoke-build --audit-tdd --e2e` so any smoke-build or Playwright E2E failure records an `error_fingerprint` in `.agent/verify-ledger.json` and trips the Circuit Breaker automatically on repeated loops.
 
 ---

@@ -1,18 +1,18 @@
 ---
 name: theme-style-governor
-description: Universal visual architecture, design tokens, light/dark OS-adaptive theme parity, 100% responsive shield, and library/aesthetic-agnostic 60fps UX motion & Zero-CLS governor (v2.1.0) for public and Sentinel Mexico repositories. Prompts the user to choose the master visual folder ('styles' or 'themes'), supported modes ('light' and 'dark' with automatic OS/Browser theme detection by default until manual override), and Primary Reference Theme ('dark' or 'light'). Enforces 7 modular subfolders including layouts/responsive.css and utilities/animations.css, scans code with --scan-hardcoded, --scan-responsive, and --scan-motion, and guarantees 100% token parity and WCAG contrast.
+description: Universal visual architecture, design tokens, selectable theme policy (dual-os, dark-only, light-only, multi-theme), 100% responsive shield, and library/aesthetic-agnostic 60fps UX motion & Zero-CLS governor (v2.2.0) for user-selected repositories. Prompts the user for master visual folder ('styles' or 'themes'), theme policy (--theme-policy [dual-os|dark-only|light-only|multi-theme]), and primary reference theme. Enforces 7 modular subfolders, scans code with --scan-hardcoded, --scan-responsive, and --scan-motion, and guarantees WCAG AA contrast without forcing unwanted modes.
 license: MIT
 compatibility: Universal (Python 3.10+, CSS3/HTML5, React, Next.js, Vue, Svelte, Astro, Tailwind, Electron, Tauri, PyQt6)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.1.0"
+  version: "2.2.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/theme-style-governor"
   category: design-systems-and-visual-governance
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Universal Theme, Style, 100% Responsive & 60fps Motion Governor (v2.1.0)
+# Universal Theme, Style, 100% Responsive & 60fps Motion Governor (v2.2.0)
 
 Centralize all visual appearance assets into a strict 7-subfolder hierarchy inside **`/styles/`** or **`/themes/`**, govern **`light`** and **`dark`** modes with **Automatic OS/Browser Theme Detection (`system` by default)**, enforce **Zero-Hardcoded Visuals**, guarantee **100% Responsive Compliance (`320px` mobile to `4K` desktop)**, and enforce an **aesthetic-agnostic 60fps UX Motion & Zero-CLS Shield**.
 
@@ -28,7 +28,10 @@ Centralize all visual appearance assets into a strict 7-subfolder hierarchy insi
    - `utilities/` (`animations.css`, `helpers.css`)
    - `adapters/` (`fouc-guard.js`, `theme-switcher.ts`, `tailwind.theme.js`, `desktop-palette.json`)
    - `index.css` (Single `@layer` entry point)
-2. **Strictly `light` and `dark` Modes with Automatic OS Detection (`system` First):** Only `light` (`light.json`) and `dark` (`dark.json`) are permitted. When both are active, the app, website, or WebApp MUST automatically detect and display the visitor's OS/Browser theme (e.g., Windows in Light Mode displays `light` via `@media (prefers-color-scheme)` and `window.matchMedia`) **until** the user manually toggles the theme in the UI (`setTheme` / `toggleTheme`).
+2. **Política de Tema Seleccionable (`--theme-policy [dual-os | dark-only | light-only | multi-theme]`):**
+   - `dual-os` *(default)*: enables `light.json` + `dark.json` with OS auto-detection (`prefers-color-scheme`) until manual toggle.
+   - `dark-only` / `light-only`: audits WCAG AA contrast ($\ge 4.5:1$), zero hardcoding, and `--scan-motion` strictly on the single chosen mode without forcing a second theme.
+   - `multi-theme`: allows custom domain themes inside `themes/` alongside `light`/`dark`, validating WCAG contrast on every active theme.
 3. **100% Token Parity & WCAG AA Contrast:** `light.json` and `dark.json` must share 100% identical token keys and pass WCAG AA contrast ($\ge 4.5:1$) between `surface.background` / `surface.card` and `ink.primary`.
 4. **Zero-Hardcoded Visuals Policy:** Never burn raw hex colors (`#3b82f6`), `rgb()`/`hsl()` literals, inline `style={{...}}` attributes, or stock Tailwind color classes (`bg-indigo-500`) inside UI components.
 5. **100% Responsive Shield (Mobile-First `320px` to `4K`):**
@@ -84,11 +87,12 @@ Antes de crear la estructura de estilos, el blindaje 100% responsivo y la detecc
 
 *Responde en una sola línea (ejemplo: `"Carpeta: styles | Modos: both | Referencia: dark"`).*
 
-Once the user responds, execute `--configure`:
+Once the user responds, execute `--configure` (with selectable `--theme-policy`):
 
 ```bash
 python3 skills/theme-style-governor/scripts/theme_manager.py --configure \
   --folder-name <styles|themes> \
+  --theme-policy <dual-os|dark-only|light-only|multi-theme> \
   --modes <both|light|dark> \
   --primary <dark|light>
 ```

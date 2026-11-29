@@ -1,13 +1,13 @@
 # Polyglot SemVer Governor (`semver-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-gobernanza-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Polyglot Semantic Versioning (**SemVer 2.0.0**) and release lifecycle governor (`v2.0.0`) with deterministic `git diff` impact analysis, anti-inflation task ledger, and post-1.0.0 milestone enforcement.
+Polyglot Semantic Versioning (**SemVer 2.0.0**) and release lifecycle governor (`v2.1.0`) with deterministic `git diff` impact analysis, ledger/polyglot fallback without forcing `package.json`, and post-1.0.0 milestone enforcement.
 
 ---
 

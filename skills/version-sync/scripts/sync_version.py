@@ -25,7 +25,7 @@ IGNORED_DIRS: Set[str] = {
 }
 
 PROTECTED_FILES: Set[str] = {
-    "changelog.md", "changelog-dev.md", "CHANGELOG.md", "HISTORY.md",
+    "changelog.md", "changelog-dev.md", "CHANGELOG.md", "CHANGELOG-dev.md", "HISTORY.md",
     "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock",
     "poetry.lock", "uv.lock", "composer.lock", "Gemfile.lock",
     "version-manifest.json", ".update_cache.json", "semver-ledger.json"
@@ -39,6 +39,7 @@ MANIFEST_PRIORITY: List[str] = [
     "package.json",
     "pyproject.toml",
     "Cargo.toml",
+    "pubspec.yaml",
     "composer.json",
     "version.txt",
     "VERSION",
@@ -98,11 +99,20 @@ def read_polyglot_ground_truth(root: Path) -> Tuple[str, Optional[str], str]:
             m = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
             if m:
                 return m.group(1).strip(), last_base, name
+        elif name == "pubspec.yaml":
+            m = re.search(r'^\s*version\s*:\s*["\']?([^"\'\s+#]+)', content, re.MULTILINE)
+            if m:
+                return m.group(1).strip(), last_base, name
         elif name in ("version.txt", "VERSION"):
             for line in content.splitlines():
                 cleaned = line.strip().lstrip("vV")
                 if re.match(rf"^{SEMVER_PATTERN}$", cleaned):
                     return cleaned, last_base, name
+
+    if history:
+        for item in reversed(history):
+            if isinstance(item, dict) and (item.get("new_version") or item.get("restored_version")):
+                return str(item.get("new_version") or item.get("restored_version")).strip(), last_base, ".agent/semver-ledger.json"
 
     return "1.0.0", last_base, "default"
 

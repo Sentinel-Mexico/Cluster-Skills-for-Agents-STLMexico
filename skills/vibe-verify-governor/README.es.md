@@ -1,13 +1,13 @@
 # Gobernador de Verificación Runtime (`vibe-verify-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.3.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-calidad-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Compuerta determinista de verificación runtime, cortafuegos anti-slop, disciplina estricta `ub-mode` en 3 fases (`--ub-gate`: `CRAP < 10`, edición mínima, fuerza de aserciones, `--mutate-check`), ciclo TDD (`--audit-tdd`, `--scaffold-test`), Smoke Build raíz (`--smoke-build`), Playwright E2E (`--e2e`) y *circuit breaker* (`v1.3.0`).
+Compuerta determinista de verificación runtime (`shell=False` + entorno sanitizado), cortafuegos anti-slop, disciplina estricta `ub-mode` (`CRAP < 10`, edición mínima, fuerza de aserciones, `--mutate-check`), TDD políglota (Python, TS/JS, Go, Rust), Smoke Build raíz, E2E flexible (Playwright, Cypress, `--e2e-cmd`) y *circuit breaker* (`v1.4.0`).
 
 ---
 

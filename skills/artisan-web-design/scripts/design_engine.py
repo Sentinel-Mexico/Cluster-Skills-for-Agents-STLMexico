@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Sentinel Mexico · Artisan Web Design Engine (Deterministic CLI · v1.1.0)
-Unifies Art Direction (--deal), Contracts (--init-contracts),
+Sentinel Mexico · Artisan Web Design Engine (Deterministic CLI · v1.2.0)
+Unifies optional Art Direction (--deal, --archetype custom, --brand-override), Contracts (--init-contracts),
 Unified Sloplint + 19-Signals + Modern Web Scanner (--lint),
-Modern Web Platform Guides (--guide), and Zero-Dependency Native
+Modern Web Platform Guides (--guide), and hardened Zero-Dependency Native
 16:9 (1920x1080) HTML Slide Decks + PPTX Converter (--scaffold-slides, --convert-pptx, --lint-slides).
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -196,6 +196,41 @@ def cmd_deal(args: argparse.Namespace) -> None:
     )
 
 
+def load_brand_override_context(start_dir: Path) -> Dict[str, Any]:
+    """
+    Checks .agent/project-blueprint.json and DESIGN.md upwards from `start_dir`
+    to determine whether the user declared custom typography, palette, UI library,
+    or `brand_override: true` (`--archetype custom`).
+    """
+    cur = start_dir if start_dir.is_dir() else start_dir.parent
+    ctx: Dict[str, Any] = {"brand_override": False, "custom_fonts": [], "custom_palette": {}, "ui_library": ""}
+    for _ in range(6):
+        bp_path = cur / ".agent" / "project-blueprint.json"
+        if bp_path.is_file():
+            try:
+                bp = json.loads(bp_path.read_text(encoding="utf-8", errors="ignore"))
+                dpref = bp.get("design_preferences", {})
+                if isinstance(dpref, dict):
+                    if dpref.get("brand_override") or dpref.get("custom_fonts") or dpref.get("custom_palette"):
+                        ctx["brand_override"] = True
+                    ctx["custom_fonts"] = dpref.get("custom_fonts") or ctx["custom_fonts"]
+                    ctx["custom_palette"] = dpref.get("custom_palette") or ctx["custom_palette"]
+                tstack = bp.get("tech_stack", {})
+                if isinstance(tstack, dict) and tstack.get("framework"):
+                    ctx["ui_library"] = str(tstack.get("framework"))
+            except Exception:
+                pass
+        design_md = cur / "DESIGN.md"
+        if design_md.is_file():
+            txt = design_md.read_text(encoding="utf-8", errors="ignore")
+            if re.search(r"brand_override\s*:\s*true", txt, re.IGNORECASE) or re.search(r"Arquetipo[^:\n]*:\s*`?custom`?", txt, re.IGNORECASE):
+                ctx["brand_override"] = True
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return ctx
+
+
 def cmd_init_contracts(args: argparse.Namespace) -> None:
     kind = args.kind
     archetype_id = args.archetype
@@ -203,24 +238,62 @@ def cmd_init_contracts(args: argparse.Namespace) -> None:
     project_dir = Path(args.project_dir).resolve()
     project_name = args.project_name.strip() if args.project_name else project_dir.name
 
-    catalog = load_archetypes()
-    arch = next((a for a in catalog.get("archetypes", []) if a["archetype_id"] == archetype_id), None)
-    if not arch:
-        emit_json(
-            {
-                "status": "ERROR",
-                "error": f"Arquetipo '{archetype_id}' no encontrado en assets/archetypes.json.",
+    bp_ctx = load_brand_override_context(project_dir)
+    is_custom = (archetype_id == "custom") or bool(getattr(args, "brand_override", False)) or bool(bp_ctx.get("brand_override"))
+
+    if archetype_id == "custom":
+        arch = {
+            "archetype_id": "custom",
+            "name": "Custom Brand & User Aesthetic",
+            "inspiration": f"User-defined aesthetic ({getattr(args, 'ui_library', '') or bp_ctx.get('ui_library') or 'Custom UI'})",
+            "default_theme": "light" if kind in RESTRICTED_LIGHT_KINDS else "dark",
+            "hero_posture": "user-defined",
+            "surface_finish": "user-defined",
+            "signature_detail": "brand-identity",
+            "palette_oklch": {
+                "--surface-paper": "var(--surface-paper, oklch(0.985 0.006 250))",
+                "--surface-elevated": "var(--surface-elevated, oklch(0.96 0.008 250))",
+                "--ink-primary": "var(--ink-primary, oklch(0.18 0.02 250))",
+                "--ink-muted": "var(--ink-muted, oklch(0.45 0.015 250))",
+                "--accent-primary": "var(--accent-primary, oklch(0.55 0.18 250))",
+                "--border-hairline": "var(--border-hairline, oklch(0.86 0.01 250))",
             },
-            pretty=args.pretty,
-            exit_code=1,
-        )
-        return
+            "typography": {
+                "--font-display": getattr(args, "custom_fonts", "") or "Inter, system-ui, sans-serif",
+                "--font-body": getattr(args, "custom_fonts", "") or "Inter, system-ui, sans-serif",
+                "--font-mono": "JetBrains Mono, ui-monospace, monospace",
+            },
+        }
+    else:
+        catalog = load_archetypes()
+        arch = next((a for a in catalog.get("archetypes", []) if a["archetype_id"] == archetype_id), None)
+        if not arch:
+            emit_json(
+                {
+                    "status": "ERROR",
+                    "error": f"Arquetipo '{archetype_id}' no encontrado en assets/archetypes.json (usa 'custom' para identidad propia).",
+                },
+                pretty=args.pretty,
+                exit_code=1,
+            )
+            return
+
+    if getattr(args, "custom_palette", None):
+        try:
+            cp = json.loads(args.custom_palette)
+            if isinstance(cp, dict):
+                arch = dict(arch)
+                arch["palette_oklch"] = {**arch["palette_oklch"], **cp}
+        except Exception:
+            pass
 
     policy = EFFECTS_POLICY[kind]
     theme_mode = "light" if kind in RESTRICTED_LIGHT_KINDS else arch["default_theme"]
     pal = arch["palette_oklch"]
     typo = arch["typography"]
     now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    ui_lib_note = getattr(args, "ui_library", None) or bp_ctx.get("ui_library") or "Flexible (CSS / Tailwind / MUI / Chakra / DaisyUI / Bootstrap)"
+    override_flag = "true" if is_custom else "false"
 
     design_md = f"""# DESIGN.md — {project_name}
 
@@ -229,6 +302,8 @@ def cmd_init_contracts(args: argparse.Namespace) -> None:
 ## 1. Identidad, Arquetipo y Postura de Hero
 - **Giro (`--kind`)**: `{kind}`
 - **Arquetipo**: `{arch["archetype_id"]}` ({arch["name"]})
+- **brand_override**: `{override_flag}`
+- **Librería UI / Stack elegido**: `{ui_lib_note}`
 - **Inspiración material**: {arch["inspiration"]}
 - **Tema por defecto**: `{theme_mode}`
 - **Postura de Hero**: `{arch["hero_posture"]}`
@@ -449,6 +524,8 @@ def cmd_lint(args: argparse.Namespace) -> None:
     inferred_kind, product_text = find_root_context(target)
     kind = args.kind or inferred_kind
     base_dir = target.parent if target.is_file() else target
+    override_ctx = load_brand_override_context(base_dir)
+    brand_override = bool(getattr(args, "brand_override", False)) or bool(override_ctx.get("brand_override"))
 
     loaded: list[tuple[Path, str, str]] = []
     for fpath in files:
@@ -627,9 +704,10 @@ def cmd_lint(args: argparse.Namespace) -> None:
             add_finding(floor_fails, "GATE-SCROLL-FADE", "Señal 19", rel, line_at(content, m.start()), f"Patrón genérico de fundido al scroll: '{m.group(0)}'.")
 
         # --- GATE-7A: Colores absolutos crudos fuera de :root ---
-        cleaned_root = strip_css_blocks_for_root(content) if is_css else content
-        for m in re.finditer(r"(?:color|background(?:-color)?|border(?:-color)?|fill|stroke)\s*:\s*(#000(?:000)?\b|#fff(?:fff)?\b|\bblack\b|\bwhite\b)", cleaned_root, re.IGNORECASE):
-            add_finding(floor_fails, "GATE-7A", "Raw Absolutes", rel, line_at(cleaned_root, m.start()), f"Color absoluto crudo '{m.group(1)}' fuera de :root.")
+        if not brand_override:
+            cleaned_root = strip_css_blocks_for_root(content) if is_css else content
+            for m in re.finditer(r"(?:color|background(?:-color)?|border(?:-color)?|fill|stroke)\s*:\s*(#000(?:000)?\b|#fff(?:fff)?\b|\bblack\b|\bwhite\b)", cleaned_root, re.IGNORECASE):
+                add_finding(floor_fails, "GATE-7A", "Raw Absolutes", rel, line_at(cleaned_root, m.start()), f"Color absoluto crudo '{m.group(1)}' fuera de :root.")
 
         # --- GATE-6A/34: 100vh / 100vw sin overflow-x: clip ---
         for m in re.finditer(r"\b100vh\b", content, re.IGNORECASE):
@@ -639,7 +717,7 @@ def cmd_lint(args: argparse.Namespace) -> None:
             add_finding(floor_fails, "GATE-6A/34", "Overflow Trap", rel, line_at(content, m.start()), "Uso de 100vw sin overflow-x: clip en html, body.")
 
         # --- GATE-58: Presupuesto de palabras por sección/Hero ---
-        if is_markup:
+        if is_markup and not brand_override:
             for m in re.finditer(r"<section\b[^>]*>(.*?)</section>", content, re.IGNORECASE | re.DOTALL):
                 text_only = re.sub(r"<[^>]+>", " ", m.group(1))
                 words = [w for w in text_only.split() if len(w) > 1]
@@ -651,36 +729,37 @@ def cmd_lint(args: argparse.Namespace) -> None:
             add_finding(floor_fails, "HOUSE-1", "House Rule 1", rel, line_at(content, m.start()), "Uso prohibido de <figcaption>; mover créditos al footer.")
 
         # --- HOUSE-8: Shaders/WebGL/Dark mode en place/service/product ---
-        if kind in RESTRICTED_LIGHT_KINDS:
+        if kind in RESTRICTED_LIGHT_KINDS and not brand_override:
             for m in re.finditer(r"(getContext\(['\"]webgl|THREE\.WebGLRenderer|<canvas\b[^>]*shader|glsl|color-scheme:\s*dark\b)", content, re.IGNORECASE):
                 add_finding(floor_fails, "HOUSE-8", "House Rule 8", rel, line_at(content, m.start()), f"Efecto/tema restringido en giro '{kind}': '{m.group(1)}'.")
 
-        # === B. COMPUERTAS REFLEX (Aceptan Waiver) ===
-        # GATE-1/1B (Señal 12): Fuentes quemadas
-        for m in re.finditer(
-            r"(?:--font-display|h1[^}]*font-family|h2[^}]*font-family)[^;:\n]*:\s*[^;\n]*\b(Instrument Serif|Inter|Roboto|Open Sans|Poppins|Lato|Playfair Display|system-ui)\b",
-            content,
-            re.IGNORECASE,
-        ):
-            add_finding(reflex_raw, "GATE-1/1B", "Señal 12", rel, line_at(content, m.start()), f"Fuente Display quemada por IA: '{m.group(1)}'.")
+        # === B. COMPUERTAS REFLEX (Omitidas en modo brand_override para libertad tipográfica/paleta; si no, aceptan Waiver) ===
+        if not brand_override:
+            # GATE-1/1B (Señal 12): Fuentes quemadas
+            for m in re.finditer(
+                r"(?:--font-display|h1[^}]*font-family|h2[^}]*font-family)[^;:\n]*:\s*[^;\n]*\b(Instrument Serif|Inter|Roboto|Open Sans|Poppins|Lato|Playfair Display|system-ui)\b",
+                content,
+                re.IGNORECASE,
+            ):
+                add_finding(reflex_raw, "GATE-1/1B", "Señal 12", rel, line_at(content, m.start()), f"Fuente Display quemada por IA: '{m.group(1)}'.")
 
-        # GATE-65 (Señal 4): Fondo crema por defecto (#f5f0e6, #faf7f0, #f5f5dc, oklch(0.95 0.02 80) + terracota)
-        for m in re.finditer(r"(?:#f5f0e[0-9a-f]|#faf6ee|#fdfbf7|#f7f3e9|oklch\(\s*0\.9[0-9]\s+0\.0[1-5]\s+(?:5[5-9]|[6-9]\d|10[0-5])\s*\))", content, re.IGNORECASE):
-            add_finding(reflex_raw, "GATE-65", "Señal 4", rel, line_at(content, m.start()), f"Fondo crema/beige por defecto sospechoso: '{m.group(0)}'.")
+            # GATE-65 (Señal 4): Fondo crema por defecto
+            for m in re.finditer(r"(?:#f5f0e[0-9a-f]|#faf6ee|#fdfbf7|#f7f3e9|oklch\(\s*0\.9[0-9]\s+0\.0[1-5]\s+(?:5[5-9]|[6-9]\d|10[0-5])\s*\))", content, re.IGNORECASE):
+                add_finding(reflex_raw, "GATE-65", "Señal 4", rel, line_at(content, m.start()), f"Fondo crema/beige por defecto sospechoso: '{m.group(0)}'.")
 
-        # GATE-NUMBERED-STEPS (Señal 9): 01, 02, 03 con verbos genéricos
-        if re.search(r"\b01\b", content) and re.search(r"\b02\b", content) and re.search(r"\b03\b", content):
-            if re.search(r"\b(Conecta|Automatiza|Escala|Connect|Automate|Scale)\b", content, re.IGNORECASE):
-                m = re.search(r"\b01\b", content)
-                add_finding(reflex_raw, "GATE-NUMBERED-STEPS", "Señal 9", rel, line_at(content, m.start()), "Secuencia cliché 01/02/03 con verbos genéricos.")
+            # GATE-NUMBERED-STEPS (Señal 9): 01, 02, 03 con verbos genéricos
+            if re.search(r"\b01\b", content) and re.search(r"\b02\b", content) and re.search(r"\b03\b", content):
+                if re.search(r"\b(Conecta|Automatiza|Escala|Connect|Automate|Scale)\b", content, re.IGNORECASE):
+                    m = re.search(r"\b01\b", content)
+                    add_finding(reflex_raw, "GATE-NUMBERED-STEPS", "Señal 9", rel, line_at(content, m.start()), "Secuencia cliché 01/02/03 con verbos genéricos.")
 
-        # GATE-64: Mono as Costume
-        for m in re.finditer(r"(?:nav|header|button|\.nav|\.menu|\.badge)[^}]*font-family:\s*[^;]*(?:--font-mono|monospace)", content, re.IGNORECASE | re.DOTALL):
-            add_finding(reflex_raw, "GATE-64", "Mono as Costume", rel, line_at(content, m.start()), "Fuente monospace usada en navegación o botones no técnicos.")
+            # GATE-64: Mono as Costume
+            for m in re.finditer(r"(?:nav|header|button|\.nav|\.menu|\.badge)[^}]*font-family:\s*[^;]*(?:--font-mono|monospace)", content, re.IGNORECASE | re.DOTALL):
+                add_finding(reflex_raw, "GATE-64", "Mono as Costume", rel, line_at(content, m.start()), "Fuente monospace usada en navegación o botones no técnicos.")
 
-        # GATE-74: Stock Framework Swatch
-        for m in re.finditer(r"\b(?:bg|text|border)-(?:indigo|violet|purple|slate|amber)-(?:50|100|500|600|700|800|900)\b", content):
-            add_finding(reflex_raw, "GATE-74", "Stock Swatch", rel, line_at(content, m.start()), f"Color stock de framework '{m.group(0)}' sin variable semántica OKLCH.")
+            # GATE-74: Stock Framework Swatch
+            for m in re.finditer(r"\b(?:bg|text|border)-(?:indigo|violet|purple|slate|amber)-(?:50|100|500|600|700|800|900)\b", content):
+                add_finding(reflex_raw, "GATE-74", "Stock Swatch", rel, line_at(content, m.start()), f"Color stock de framework '{m.group(0)}' sin variable semántica OKLCH.")
 
         # === C. COMPUERTAS MODERN-WEB (legacy-scan) ===
         for m in re.finditer(r"class=[\"'][^\"']*\b(?:modal-backdrop|modal-overlay|custom-modal|drawer-overlay)\b", content, re.IGNORECASE):
@@ -735,7 +814,7 @@ def cmd_lint(args: argparse.Namespace) -> None:
         for rel, ln, sn in eyebrow_hits:
             add_finding(floor_fails, "GATE-54/67", "Señal 3", rel, ln, f"Abuso de antetítulos/eyebrows: {sn}")
 
-    if has_css_or_style and not has_valid_stamp:
+    if has_css_or_style and not has_valid_stamp and not brand_override:
         add_finding(floor_fails, "STAMP-MISSING", "Pre-Emit Critique", loaded[0][1], 1, "Falta sello /* Artisan · pre-emit critique: P# H# E# S# R# V# · weakest: ... */ con notas >= 3.")
 
     # Separar REFLEX contestados con Waiver vs no contestados
@@ -757,6 +836,7 @@ def cmd_lint(args: argparse.Namespace) -> None:
         {
             "status": status,
             "kind": kind or "unspecified",
+            "brand_override_active": brand_override,
             "files_scanned": len(loaded),
             "summary": {
                 "floor_fails": len(floor_fails),
@@ -819,9 +899,13 @@ SLIDE_MAX_WORDS_RECOMMENDED = 80
 SLIDE_HARD_WORDS_LIMIT = 115
 
 
+MAX_PPTX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024  # 30 MB Zip-Bomb defense ceiling
+
+
 def extract_pptx_slides_stdlib(pptx_path: Path, media_out_dir: Optional[Path] = None) -> Dict[str, Any]:
     """
     Zero-dependency PowerPoint (.pptx) parser using Python's built-in `zipfile` and `xml.etree.ElementTree`.
+    Enforces Zip-Bomb (<= 30 MB total uncompressed) and Zip-Slip path confinement defenses.
     Extracts slide titles, bullet paragraphs, speaker notes, and embedded media images.
     """
     if not pptx_path.exists() or not zipfile.is_zipfile(pptx_path):
@@ -831,15 +915,45 @@ def extract_pptx_slides_stdlib(pptx_path: Path, media_out_dir: Optional[Path] = 
     extracted_media: List[str] = []
 
     with zipfile.ZipFile(pptx_path, "r") as zf:
-        namelist = zf.namelist()
+        infos = zf.infolist()
+        total_uncompressed = sum(max(0, info.file_size) for info in infos)
+        if total_uncompressed > MAX_PPTX_UNCOMPRESSED_BYTES:
+            return {
+                "status": "error",
+                "code": "ZIP_BOMB_BLOCKED",
+                "detail": (
+                    f"Blocked .pptx extraction: total uncompressed size ({total_uncompressed} bytes) "
+                    f"exceeds 30 MB ({MAX_PPTX_UNCOMPRESSED_BYTES} bytes) safety ceiling."
+                ),
+            }
+
+        namelist = [info.filename for info in infos]
 
         if media_out_dir:
-            media_files = [n for n in namelist if n.startswith("ppt/media/") and not n.endswith("/") and Path(n).name]
+            base_media_dir = media_out_dir.resolve()
+            media_files = [n for n in namelist if n.startswith("ppt/media/") and not n.endswith("/")]
             if media_files:
-                media_out_dir.mkdir(parents=True, exist_ok=True)
+                base_media_dir.mkdir(parents=True, exist_ok=True)
                 for mf in media_files:
+                    # Zip-Slip guard: prevent directory traversal via malicious entry names
+                    if ".." in Path(mf).parts or Path(mf).is_absolute():
+                        return {
+                            "status": "error",
+                            "code": "ZIP_SLIP_BLOCKED",
+                            "detail": f"Blocked unsafe media entry path traversal in .pptx: '{mf}'",
+                        }
                     fname = Path(mf).name
-                    dest = media_out_dir / fname
+                    if not fname or fname in (".", ".."):
+                        continue
+                    dest = (base_media_dir / fname).resolve()
+                    try:
+                        dest.relative_to(base_media_dir)
+                    except ValueError:
+                        return {
+                            "status": "error",
+                            "code": "ZIP_SLIP_BLOCKED",
+                            "detail": f"Blocked Zip-Slip target escaping media_out_dir: '{mf}'",
+                        }
                     dest.write_bytes(zf.read(mf))
                     extracted_media.append(fname)
 
@@ -1369,7 +1483,7 @@ def cmd_convert_pptx(args: argparse.Namespace) -> None:
         return
 
     slides = extracted.get("slides", [])
-    deck_title = args.title if args.title != "Sentinel Presentation Deck" else (
+    deck_title = args.title if args.title != "Presentation Deck" else (
         slides[0]["title"] if slides else pptx_path.stem
     )
     archetype = args.archetype or "swiss-editorial-dark"
@@ -1402,13 +1516,13 @@ def cmd_lint_slides(args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Artisan Web Design Engine v1.1.0 · Sentinel Mexico"
+        description="Artisan Web Design Engine v1.2.0"
     )
     parser.add_argument("--pretty", action="store_true", help="Imprime JSON indentado.")
 
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--deal", action="store_true", help="Sortea direcciones de arte anti-repetición.")
-    mode.add_argument("--init-contracts", action="store_true", help="Genera DESIGN.md y PRODUCT.md.")
+    mode.add_argument("--init-contracts", action="store_true", help="Genera DESIGN.md y PRODUCT.md (soporta --archetype custom).")
     mode.add_argument("--lint", action="store_true", help="Ejecuta Sloplint + 19 Señales + Modern Web Scanner.")
     mode.add_argument("--guide", metavar="TEMA", help="Devuelve patrón moderno de references/modern-web-platform.md.")
     mode.add_argument("--scaffold-slides", action="store_true", help="Generate a zero-dependency native 16:9 (1920x1080) HTML presentation.")
@@ -1417,12 +1531,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.add_argument("--kind", choices=VALID_KINDS, help="Giro del negocio.")
     parser.add_argument("--mode", choices=("proposals", "auto"), default="proposals", help="Modo de sorteo.")
-    parser.add_argument("--archetype", help="ID de arquetipo para --init-contracts o slides.")
+    parser.add_argument("--archetype", help="ID de arquetipo opcional o 'custom' para identidad propia.")
+    parser.add_argument("--brand-override", action="store_true", help="Activa libertad total de tipografía, librería UI y paleta propia en --lint e --init-contracts.")
+    parser.add_argument("--ui-library", default="", help="Librería/framework UI elegido libremente (Tailwind, MUI, Chakra, DaisyUI, Bootstrap, CSS nativo, etc.).")
+    parser.add_argument("--custom-fonts", default="", help="Fuentes de marca propias para DESIGN.md.")
+    parser.add_argument("--custom-palette", default="", help="JSON de paleta OKLCH/CSS propia para DESIGN.md.")
     parser.add_argument("--primary-action", help="CTA primario para --init-contracts.")
     parser.add_argument("--project-name", help="Nombre del proyecto para contratos.")
     parser.add_argument("--project-dir", "--root", dest="project_dir", default=".", help="Directorio raíz del proyecto.")
     parser.add_argument("--target", help="Archivo o directorio objetivo para --lint.")
-    parser.add_argument("--title", default="Sentinel Presentation Deck", help="Título de la presentación HTML5.")
+    parser.add_argument("--title", default="Presentation Deck", help="Título de la presentación HTML5.")
     parser.add_argument("--output", default="slides.html", help="Ruta de salida para --scaffold-slides / --convert-pptx.")
 
     return parser

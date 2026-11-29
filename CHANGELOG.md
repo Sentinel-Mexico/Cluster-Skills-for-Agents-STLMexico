@@ -5,6 +5,14 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.18.0] - 2026-11-29 (MINOR)
+### Resumen
+- User-Choice Agnosticism, security hardening (shell=False & PPTX Zip-Bomb/Zip-Slip), polyglot scaffolds/tests, and cluster-sync-governor v1.0.0
+
+### Cambios Detallados
+- **Archivos/Módulos añadidos (1):** `skills/cluster-sync-governor/`
+- **Archivos actualizados (51):** `EADME.es.md, README.md, catalog.json, package.json, skills/README.es.md, skills/README.md`
+
 ## [2.17.0] - 2026-11-29
 
 ### Agregado

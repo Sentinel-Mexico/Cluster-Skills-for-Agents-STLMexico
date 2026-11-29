@@ -1,18 +1,18 @@
 ---
 name: git-push-governor
-description: Interactive Git push orchestrator and dual-changelog synchronizer (v2.0.0). Connects directly with semver-governor's ledger (.agent/semver-ledger.json), discovers local/remote branches, prompts the user for push destination (specific branch, all, or none) strictly at the end of a completed task cycle, idempotently updates changelog.md and/or changelog-dev.md, runs pre-push version-sync hooks, creates the atomic release commit, and pushes to remote.
+description: Interactive Git push orchestrator and dual-changelog synchronizer (v2.1.0). Connects with .agent/semver-ledger.json and polyglot manifests, discovers local/remote branches, prompts the user for push destination strictly at task completion, idempotently updates CHANGELOG.md / changelog.md and CHANGELOG-dev.md / changelog-dev.md (case-insensitive to prevent duplicates), runs pre-push hooks, and commits/pushes atomically.
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "2.0.0"
+  version: "2.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/git-push-governor"
   category: release-and-version-governance
 allowed-tools: Bash(git:*) Bash(python3:*) Read Write
 ---
 
-# Git Push & Dual-Changelog Governor (v2.0.0) Protocol
+# Git Push & Dual-Changelog Governor (v2.1.0) Protocol
 
 Coordinate repository pushes, synchronize dual changelog documentation (`changelog.md` and `changelog-dev.md`), and execute atomic release commits at the conclusion of a task without context overflow.
 

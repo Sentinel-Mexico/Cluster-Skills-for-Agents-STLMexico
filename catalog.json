@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.17.0",
+    "version": "2.18.0",
     "language": "es"
   },
   "categories": [
@@ -64,13 +64,13 @@
     {
       "id": "artisan-web-design",
       "name": "Artisan Web Design",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "diseno",
       "status": "active",
       "path": "skills/artisan-web-design",
-      "description": "Super-skill unificada de diseño web anti-AI-slop, dirección de arte, 18 arquetipos curados, APIs nativas modernas (OKLCH, light-dark, @container, subgrid, Popover, <dialog>, View Transitions), presentaciones HTML5 nativas 16:9 (1920x1080) sin dependencias (--scaffold-slides), conversor .pptx stdlib (--convert-pptx) y auditoría --lint / --lint-slides.",
+      "description": "Super-skill unificada de diseño web anti-AI-slop con arquetipos opcionales (--archetype custom, --brand-override), libertad de librería UI/tipografía, APIs nativas modernas (OKLCH, light-dark, @container, subgrid, Popover, <dialog>, View Transitions), presentaciones 16:9 (--scaffold-slides) y conversor .pptx blindado contra Zip-Bomb/Zip-Slip (--convert-pptx).",
       "authors": ["Sentinel Mexico"],
-      "tags": ["web-design", "art-direction", "anti-slop", "modern-web", "oklch", "a11y", "html-slides", "pptx-converter"],
+      "tags": ["web-design", "art-direction", "brand-override", "modern-web", "oklch", "a11y", "html-slides", "pptx-converter"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor"]
     },
     {
@@ -100,11 +100,11 @@
     {
       "id": "semver-governor",
       "name": "Semantic Versioning Governor",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/semver-governor",
-      "description": "Gobernador políglota de versionado semántico SemVer 2.0.0: análisis heurístico de impacto en git diff, escritura atómica multi-manifiesto, regla de hito de producción (>= 1.0.0), protección anti-inflación por ciclo (.agent/semver-ledger.json), pre-releases, reclasificación y rollback.",
+      "description": "Gobernador políglota de versionado semántico SemVer 2.0.0: análisis heurístico en git diff, lectura/escritura multi-manifiesto (package.json, pyproject.toml, Cargo.toml, pubspec.yaml, composer.json, version.txt) con fallback a .agent/semver-ledger.json sin forzar package.json, graduación >= 1.0.0 y rollback.",
       "authors": ["Sentinel Mexico"],
       "tags": ["semver", "versioning", "release", "git", "polyglot-manifests", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
@@ -112,11 +112,11 @@
     {
       "id": "git-push-governor",
       "name": "Git Push & Dual-Changelog Governor",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/git-push-governor",
-      "description": "Orquestador interactivo de Git push y sincronizador idempotente de changelogs duales (changelog.md y changelog-dev.md) conectado al ledger de semver-governor (.agent/semver-ledger.json), con hooks pre-push, commit atómico y sincronización multi-rama.",
+      "description": "Orquestador interactivo de Git push y sincronizador idempotente case-insensitive de changelogs duales (CHANGELOG.md / changelog.md y CHANGELOG-dev.md / changelog-dev.md) conectado a .agent/semver-ledger.json, con hooks pre-push y commit atómico.",
       "authors": ["Sentinel Mexico"],
       "tags": ["git", "push", "changelog", "release", "semver-ledger", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
@@ -124,11 +124,11 @@
     {
       "id": "version-sync",
       "name": "Universal Version Synchronizer",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "automatizacion",
       "status": "active",
       "path": "skills/version-sync",
-      "description": "Sincronizador universal de versiones y auditor de drift (v2.0.0) enlazado con .agent/semver-ledger.json para propagar cambios de versión a version.txt, manifiestos políglotas, componentes UI, constantes de código y badges de README protegiendo changelogs históricos y lockfiles.",
+      "description": "Sincronizador universal políglota de versiones y auditor de drift (v2.1.0) conectado a .agent/semver-ledger.json, pubspec.yaml, pyproject.toml, Cargo.toml, composer.json y version.txt sin exigir package.json, protegiendo changelogs históricos y lockfiles.",
       "authors": ["Sentinel Mexico"],
       "tags": ["version-sync", "semver", "drift-audit", "polyglot", "release", "automation"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
@@ -136,11 +136,11 @@
     {
       "id": "readme-generator",
       "name": "Universal Polyglot README Generator",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "documentacion",
       "status": "active",
       "path": "skills/readme-generator",
-      "description": "Generador políglota de README.md institucionales (ES, EN o Bilingüe Espejo) con selector interactivo de idioma y módulos opcionales, +25 badges Shields.io for-the-badge, preservación de bloques SENTINEL:CUSTOM, cadencia automática cada 5 cambios en changelog, bloqueo frente a version-sync y auditor --verify.",
+      "description": "Generador políglota de README.md que resuelve marca, autor y licencia dinámicamente desde .agent/project-blueprint.json, LICENSE o manifiestos nativos sin hardcodear Sentinel Mexico, con Shields.io for-the-badge, cadencia de 5 cambios y auditor --verify.",
       "authors": ["Sentinel Mexico"],
       "tags": ["readme", "documentation", "shields-io", "mermaid", "bilingual", "cadence"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
@@ -148,11 +148,11 @@
     {
       "id": "i18n-governor",
       "name": "Universal i18n & Localization Governor",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "localizacion",
       "status": "active",
       "path": "skills/i18n-governor",
-      "description": "Gobernador universal de internacionalización (v2.0.0): selección de idioma maestro y catálogo de 51 idiomas, estandarización estricta en /locale/, escáner zero-hardcoding de código fuente, detección de copias sin traducir, validación de placeholders y paridad del 100%.",
+      "description": "Gobernador universal de internacionalización (v2.1.0): idioma base seleccionable (--source-locale o .agent/project-blueprint.json), lista blanca dinámica custom_brand_terms, catálogo de 51 idiomas + BCP-47 en /locale/, escáner zero-hardcoding y paridad 100%.",
       "authors": ["Sentinel Mexico"],
       "tags": ["i18n", "localization", "51-languages", "locale", "zero-hardcoding", "parity"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
@@ -160,37 +160,37 @@
     {
       "id": "theme-style-governor",
       "name": "Universal Theme, Style & Responsive Governor",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "category": "diseno",
       "status": "active",
       "path": "skills/theme-style-governor",
-      "description": "Gobernador universal de arquitectura visual, tokens W3C, temas light/dark con detección automática del SO (system por defecto), blindaje 100% responsivo (layouts/responsive.css, --scan-responsive, --scan-hardcoded, contraste WCAG AA) y fluidez UX a 60fps agnóstica a librería/estética (--scan-motion, Zero-CLS, utilities/animations.css).",
+      "description": "Gobernador universal de arquitectura visual y diseño con política de modos seleccionable (--theme-policy [dual-os|dark-only|light-only|multi-theme]), contraste WCAG AA (>=4.5:1), cero hardcoding, blindaje 100% responsivo y fluidez 60fps Zero-CLS agnóstica (--scan-motion).",
       "authors": ["Sentinel Mexico"],
-      "tags": ["design-tokens", "light-dark", "os-theme", "responsive", "60fps-motion", "zero-cls", "wcag", "css-layers"],
+      "tags": ["design-tokens", "theme-policy", "os-theme", "responsive", "60fps-motion", "zero-cls", "wcag", "css-layers"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
       "id": "project-architect-governor",
       "name": "Universal Project Architect & Grill-Me Governor",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "arquitectura",
       "status": "active",
       "path": "skills/project-architect-governor",
-      "description": "Arquitecto universal multi-dispositivo, generador de plantillas de repositorio y entrevistador Grill-Me por fronteras (v2.0.0, sucesor de project-init). Soporta modos new/adaptation/integration, 6 tipos de proyecto, 5 factores de forma (phone, tablet, desktop, tv, watch) y acoplamiento automático con i18n-governor y theme-style-governor.",
+      "description": "Arquitecto universal multi-dispositivo y entrevistador Grill-Me por fronteras (v2.1.0) basado en .agent/project-blueprint.json con agnosticismo total: brand_profile seleccionable, stack políglota sin forzar package.json, enabled_capabilities opcionales y resolución case-insensitive de archivos raíz.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["architecture", "scaffolding", "grill-me", "multi-device", "templates", "governance"],
+      "tags": ["architecture", "scaffolding", "grill-me", "multi-device", "project-blueprint", "polyglot"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
       "id": "vibe-verify-governor",
       "name": "Vibe Verify Governor",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "category": "calidad",
       "status": "active",
       "path": "skills/vibe-verify-governor",
-      "description": "Compuerta determinista de verificación runtime, cortafuegos anti-slop/secretos, compuerta estricta ub-mode en 3 fases (--ub-gate: CRAP < 10, DRY=0, --audit-minimal-edit, --audit-assertions y mutación ligera --mutate-check), disciplina TDD cerrada (--audit-tdd, --scaffold-test), Root Smoke Build (--smoke-build), Playwright E2E (--e2e) y circuit breaker.",
+      "description": "Compuerta determinista de verificación runtime (shell=False + shlex.split + sanitized_env), cortafuegos anti-slop, disciplina ub-mode (CRAP < 10, DRY=0, --audit-minimal-edit, --audit-assertions, --mutate-check), TDD políglota (Python, TS/JS, Go _test.go, Rust #[cfg(test)]), Smoke Build y E2E flexible (Playwright, Cypress, --e2e-cmd).",
       "authors": ["Sentinel Mexico"],
-      "tags": ["verification", "circuit-breaker", "anti-slop", "ub-mode", "mutation-testing", "tdd", "playwright-e2e", "vibecoding"],
+      "tags": ["verification", "circuit-breaker", "anti-slop", "ub-mode", "mutation-testing", "tdd", "e2e", "shell-false"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
@@ -232,13 +232,13 @@
     {
       "id": "api-mcp-cli-architect",
       "name": "API, MCP & CLI Architect",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "arquitectura",
       "status": "active",
       "path": "skills/api-mcp-cli-architect",
-      "description": "Arquitecto hexagonal determinista de transportes, scaffolder seguro (--scaffold-suite / --scaffold), auditor de 21 reglas con Risk Score (0-100), alcance seguro de docs externos vía /llms.txt y .md (--reach-doc con sanitización anti-Prompt-Injection) y descubrimiento guiado de clientes MCP faltantes (--check-mcp-reach) vía .agent/interface-ledger.json.",
+      "description": "Arquitecto hexagonal determinista políglota (--lang python|ts|js|go|rust desde .agent/project-blueprint.json), scaffolder seguro (--scaffold-suite / --scaffold), auditor de 21 reglas con Risk Score (0-100), alcance seguro de docs vía /llms.txt y .md (--reach-doc) y descubrimiento de clientes MCP faltantes (--check-mcp-reach).",
       "authors": ["Sentinel Mexico"],
-      "tags": ["api", "mcp", "cli", "hexagonal-architecture", "rfc-9457", "protocol-security", "scaffolding"],
+      "tags": ["api", "mcp", "cli", "hexagonal-architecture", "polyglot", "rfc-9457", "protocol-security", "scaffolding"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
@@ -251,6 +251,18 @@
       "description": "Gobernador determinista de esquemas de bases de datos, cortafuegos DDL zero-downtime de 10 reglas y compilador de migraciones SQL ejecutables (UP + ROLLBACK) para Prisma, Drizzle, TypeORM, SQLAlchemy/Django y SQL crudo mediante .agent/db-schema-ledger.json.",
       "authors": ["Sentinel Mexico"],
       "tags": ["database", "sql", "migrations", "zero-downtime", "orm", "schema-diff", "data-security"],
+      "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
+    },
+    {
+      "id": "cluster-sync-governor",
+      "name": "Cluster Sync Governor",
+      "version": "1.0.0",
+      "category": "gobernanza",
+      "status": "active",
+      "path": "skills/cluster-sync-governor",
+      "description": "Auditor de paridad del catálogo y detector de colisiones semánticas de disparo (--reconcile-catalog --auto-fix, --audit-triggers) entre skills/*/SKILL.md, check_update.py y catalog.json.",
+      "authors": ["Sentinel Mexico"],
+      "tags": ["cluster-sync", "catalog", "trigger-collision", "reconciliation", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

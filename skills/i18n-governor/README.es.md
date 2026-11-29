@@ -1,13 +1,13 @@
 # Gobernador Universal de Internacionalización y Localización (`i18n-governor`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-localizacion-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Gobernador universal de internacionalización (`i18n`) y localización (`v2.0.0`) con selección de Idioma Principal de referencia y catálogo oficial de 51 idiomas bajo carpetas estandarizadas `/locale/`.
+Gobernador universal de internacionalización (`i18n`) y localización (`v2.1.0`) con `--source-locale` libre, protección de `custom_brand_terms` desde `.agent/project-blueprint.json` y catálogo oficial de 51 idiomas bajo `/locale/`.
 
 ---
 

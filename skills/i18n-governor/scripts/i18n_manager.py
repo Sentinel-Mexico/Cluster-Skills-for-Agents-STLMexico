@@ -246,6 +246,50 @@ def normalize_to_canonical_locale_dir(root: Path) -> Dict[str, Any]:
     }
 
 
+def load_blueprint_i18n_hints(root: Path) -> Dict[str, Any]:
+    """Reads optional .agent/project-blueprint.json for source_locale and user custom_brand_terms."""
+    bp_path = root / ".agent" / "project-blueprint.json"
+    hints: Dict[str, Any] = {"source_locale": None, "custom_brand_terms": []}
+    if not bp_path.is_file():
+        return hints
+    try:
+        bp = json.loads(bp_path.read_text(encoding="utf-8"))
+        integ = bp.get("integrations", {}) if isinstance(bp.get("integrations"), dict) else {}
+        if integ.get("primary_language"):
+            hints["source_locale"] = str(integ["primary_language"]).strip()
+        brand = bp.get("brand_profile", {}) if isinstance(bp.get("brand_profile"), dict) else {}
+        terms: List[str] = []
+        for k in ("brand_name", "author_name"):
+            val = str(brand.get(k, "")).strip()
+            if val and val not in terms:
+                terms.append(val)
+        for item in brand.get("custom_brand_terms", []) or []:
+            s = str(item).strip()
+            if s and s not in terms:
+                terms.append(s)
+        pname = str(bp.get("project_name", "")).strip()
+        if pname and pname not in terms:
+            terms.append(pname)
+        hints["custom_brand_terms"] = terms
+    except Exception:
+        pass
+    return hints
+
+
+def resolve_flexible_locale(raw_code: str, valid_map: Dict[str, Dict[str, Any]]) -> str:
+    """
+    Normalizes via the 51-language catalog when matched, or accepts any valid BCP-47 locale tag
+    (e.g. 'ca', 'eu', 'gl', 'es-MX', 'en-GB') so users can choose any base locale freely.
+    """
+    norm = normalize_lang_code(raw_code, valid_map)
+    if norm:
+        return norm
+    cleaned = raw_code.strip()
+    if re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", cleaned):
+        return cleaned
+    return ""
+
+
 def configure_project_i18n(
     root: Path,
     primary_raw: str,
@@ -253,12 +297,14 @@ def configure_project_i18n(
     normalize_dirs: bool = True
 ) -> Dict[str, Any]:
     valid_map = get_valid_51_codes()
-    primary_code = normalize_lang_code(primary_raw, valid_map)
+    bp_hints = load_blueprint_i18n_hints(root)
+    primary_input = primary_raw.strip() if primary_raw and primary_raw.strip() else (bp_hints["source_locale"] or "")
+    primary_code = resolve_flexible_locale(primary_input, valid_map) if primary_input else ""
     if not primary_code:
         return {
             "status": "error",
             "code": "INVALID_PRIMARY_LANGUAGE",
-            "message": f"Primary language '{primary_raw}' is not in the official 51-language catalog. Run --list-51 to see valid codes."
+            "message": f"Invalid or missing source locale '{primary_raw}'."
         }
 
     selected_targets: List[str] = []
@@ -272,7 +318,7 @@ def configure_project_i18n(
         for token in re.split(r"[,;\s]+", targets_raw.strip()):
             if not token:
                 continue
-            norm = normalize_lang_code(token, valid_map)
+            norm = resolve_flexible_locale(token, valid_map)
             if not norm:
                 invalid_codes.append(token)
             elif norm != primary_code and norm not in selected_targets:
@@ -281,7 +327,7 @@ def configure_project_i18n(
             return {
                 "status": "error",
                 "code": "INVALID_TARGET_LANGUAGES",
-                "message": f"Unrecognized language code(s) not in the 51-language list: {invalid_codes}"
+                "message": f"Invalid target locale code(s): {invalid_codes}"
             }
 
     if normalize_dirs:
@@ -296,9 +342,10 @@ def configure_project_i18n(
 
         primary_file = locale_dir / f"{primary_code}.json"
         if not primary_file.exists():
+            app_title = (bp_hints["custom_brand_terms"][0] if bp_hints["custom_brand_terms"] else root.name)
             starter = {
                 "app": {
-                    "title": root.name,
+                    "title": app_title,
                     "description": "Bienvenido a la aplicación" if primary_code == "es" else "Welcome to the application"
                 }
             }
@@ -311,13 +358,15 @@ def configure_project_i18n(
                 tfile.write_text("{}\n", encoding="utf-8")
                 initialized_files.append(str(tfile.relative_to(root)))
 
+    lang_info = valid_map.get(primary_code.lower(), {"code": primary_code, "name": primary_code, "native_name": primary_code})
     config_payload = {
-        "schema_version": "2.0.0",
+        "schema_version": "2.1.0",
         "configured_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "primary_language": primary_code,
-        "primary_language_info": valid_map[primary_code.lower()],
+        "primary_language_info": lang_info,
         "target_languages": selected_targets,
         "total_target_languages": len(selected_targets),
+        "custom_whitelist": bp_hints["custom_brand_terms"],
         "canonical_directory_rule": "/locale/",
         "zero_hardcoding_enforced": True,
         "domains": list(workspaces.keys())
@@ -329,6 +378,7 @@ def configure_project_i18n(
         "config_path": str(config_file.relative_to(root)),
         "primary_language": primary_code,
         "target_languages": selected_targets,
+        "custom_brand_terms": bp_hints["custom_brand_terms"],
         "domains_configured": list(workspaces.keys()),
         "initialized_files": initialized_files
     }
@@ -338,7 +388,8 @@ def is_whitelisted_identical(text: str, custom_whitelist: Set[str]) -> bool:
     s = text.strip()
     if not s:
         return True
-    if s in UNIVERSAL_WHITELIST_TERMS or s in custom_whitelist:
+    low_whitelist = {w.strip().lower() for w in custom_whitelist if w.strip()}
+    if s in UNIVERSAL_WHITELIST_TERMS or s in custom_whitelist or s.lower() in low_whitelist:
         return True
     if re.match(r"^[\d\s\W_]+$", s):
         return True
@@ -481,9 +532,12 @@ def inspect_domain_parity(
 def scan_hardcoded_strings(root: Path, max_findings: int = 80) -> Dict[str, Any]:
     """
     Scans UI and backend source files (.tsx, .jsx, .vue, .svelte, .html, .py, .ts, .js)
-    for hardcoded user-facing strings that violate the Zero-Hardcoding Policy.
+    for hardcoded user-facing strings while honoring blueprint `custom_brand_terms`.
     """
     code_extensions = {".tsx", ".jsx", ".vue", ".svelte", ".html", ".py", ".ts", ".js"}
+    bp_hints = load_blueprint_i18n_hints(root)
+    cfg = load_project_config(root) or {}
+    brand_whitelist: Set[str] = set(bp_hints["custom_brand_terms"]) | set(cfg.get("custom_whitelist", []))
 
     patterns = [
         (
@@ -536,7 +590,7 @@ def scan_hardcoded_strings(root: Path, max_findings: int = 80) -> Dict[str, Any]
                 for pat_name, regex in patterns:
                     for m in regex.finditer(stripped):
                         literal = m.group(1).strip()
-                        if is_whitelisted_identical(literal, set()):
+                        if is_whitelisted_identical(literal, brand_whitelist):
                             continue
                         if "/" in literal or "http" in literal.lower() or "==" in literal:
                             continue
@@ -581,9 +635,10 @@ def run_full_audit(root: Path, check_hardcoded: bool = False) -> Tuple[int, Dict
             "available_languages_count": 51
         }
 
+    bp_hints = load_blueprint_i18n_hints(root)
     primary_code = config["primary_language"]
     target_codes = config.get("target_languages", [])
-    custom_whitelist = set(config.get("custom_whitelist", []))
+    custom_whitelist = set(config.get("custom_whitelist", [])) | set(bp_hints["custom_brand_terms"])
 
     has_legacy_dirs = any(len(w["legacy_dirs_detected"]) > 0 for w in workspaces.values())
     overall_workspaces: Dict[str, Any] = {}
@@ -730,12 +785,12 @@ def apply_patch(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Deterministic Universal i18n Governor v2.0.0")
+    parser = argparse.ArgumentParser(description="Deterministic Universal i18n Governor v2.1.0")
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
     parser.add_argument("--list-51", action="store_true", help="Output the official 51-language catalog JSON")
-    parser.add_argument("--configure", action="store_true", help="Configure primary language and target languages from the 51 list")
-    parser.add_argument("--primary", type=str, help="Primary reference language code (e.g. es, en)")
-    parser.add_argument("--targets", type=str, help="Comma-separated target language codes from the 51 list, or 'all'")
+    parser.add_argument("--configure", action="store_true", help="Configure canonical source locale and target languages")
+    parser.add_argument("--primary", "--source-locale", dest="primary", type=str, help="Canonical source locale code (e.g. es, en, fr; falls back to .agent/project-blueprint.json)")
+    parser.add_argument("--targets", type=str, default="", help="Comma-separated target language codes, or 'all'")
     parser.add_argument("--normalize-dirs", action="store_true", help="Migrate any legacy locale folders into canonical /locale/")
     parser.add_argument("--scan-hardcoded", action="store_true", help="Scan source code for hardcoded UI/system strings")
     parser.add_argument("--audit", action="store_true", help="Audit all configured languages for 100%% parity and zero fallbacks")
@@ -757,10 +812,12 @@ def main() -> int:
         return 0
 
     if args.configure:
-        if not args.primary or not args.targets:
-            print(json.dumps({"status": "error", "message": "--primary and --targets are required with --configure"}))
+        bp_hints = load_blueprint_i18n_hints(root)
+        eff_primary = args.primary or bp_hints.get("source_locale") or ""
+        if not eff_primary or not args.targets:
+            print(json.dumps({"status": "error", "message": "--primary/--source-locale and --targets are required with --configure (or set primary_language in .agent/project-blueprint.json)"}))
             return 1
-        res = configure_project_i18n(root, primary_raw=args.primary, targets_raw=args.targets)
+        res = configure_project_i18n(root, primary_raw=eff_primary, targets_raw=args.targets)
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") == "configured" else 1
 

@@ -111,14 +111,16 @@ def run_git(root: Path, args: List[str]) -> Tuple[int, str]:
 
 def count_total_changelog_entries(root: Path) -> Tuple[int, List[str]]:
     """
-    Counts distinct version headers ## [X.Y.Z] across both changelog.md and changelog-dev.md.
+    Counts distinct version headers ## [X.Y.Z] across root changelog files (case-insensitive).
     Returns (total_count, recent_headers).
     """
     seen_entries: List[str] = []
-    for fname in ("changelog.md", "changelog-dev.md", "CHANGELOG.md"):
-        fpath = root / fname
-        if not fpath.exists():
-            continue
+    targets: List[Path] = []
+    if root.is_dir():
+        for entry in sorted(root.iterdir(), key=lambda p: p.name):
+            if entry.is_file() and entry.name.lower() in ("changelog.md", "changelog-dev.md"):
+                targets.append(entry)
+    for fpath in targets:
         content = fpath.read_text(encoding="utf-8", errors="replace")
         matches = re.findall(r"^##\s+\[([^\]]+)\][^\n]*", content, flags=re.MULTILINE)
         for m in matches:
@@ -188,12 +190,31 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
         "version_source": "default",
         "description": "",
         "license": "MIT",
-        "author": "Sentinel Mexico",
+        "author": "",
+        "brand": "",
         "repository_url": "",
-        "package_manager": "npm",
+        "package_manager": "auto",
         "scripts": {},
         "dependencies_sample": []
     }
+
+    bp_path = root / ".agent" / "project-blueprint.json"
+    if bp_path.is_file():
+        try:
+            bp = json.loads(bp_path.read_text(encoding="utf-8"))
+            if bp.get("project_name"):
+                meta["name"] = str(bp["project_name"])
+            if bp.get("project_summary"):
+                meta["description"] = str(bp["project_summary"])
+            bprof = bp.get("brand_profile", {}) if isinstance(bp.get("brand_profile"), dict) else {}
+            if bprof.get("author_name"):
+                meta["author"] = str(bprof["author_name"]).strip()
+            if bprof.get("brand_name"):
+                meta["brand"] = str(bprof["brand_name"]).strip()
+            if bprof.get("license"):
+                meta["license"] = str(bprof["license"]).strip()
+        except Exception:
+            pass
 
     code, remote_url = run_git(root, ["remote", "get-url", "origin"])
     if code == 0 and remote_url:
@@ -210,6 +231,12 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
             if active and active.get("new_version"):
                 meta["version"] = str(active["new_version"]).strip()
                 meta["version_source"] = ".agent/semver-ledger.json"
+            elif ledger.get("history"):
+                for entry in reversed(ledger["history"]):
+                    if isinstance(entry, dict) and entry.get("new_version"):
+                        meta["version"] = str(entry["new_version"]).strip()
+                        meta["version_source"] = ".agent/semver-ledger.json"
+                        break
         except Exception:
             pass
 
@@ -221,11 +248,16 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
             if meta["version_source"] == "default" and data.get("version"):
                 meta["version"] = str(data["version"]).strip()
                 meta["version_source"] = "package.json"
-            meta["description"] = data.get("description", meta["description"])
+            if not meta["description"]:
+                meta["description"] = data.get("description", meta["description"])
             meta["license"] = data.get("license", meta["license"])
+            if not meta["author"] and data.get("author"):
+                raw_auth = data["author"]
+                meta["author"] = raw_auth.get("name", "") if isinstance(raw_auth, dict) else str(raw_auth)
             meta["scripts"] = data.get("scripts", {})
             deps = list(data.get("dependencies", {}).keys()) + list(data.get("devDependencies", {}).keys())
             meta["dependencies_sample"] = deps[:25]
+            meta["package_manager"] = "npm"
         except Exception:
             pass
 
@@ -242,6 +274,40 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
                 dm = re.search(r'^\s*description\s*=\s*["\']([^"\']+)["\']', tcontent, re.MULTILINE)
                 if dm:
                     meta["description"] = dm.group(1).strip()
+            if not meta["author"]:
+                am = re.search(r'name\s*=\s*["\']([^"\']+)["\']', tcontent) if "authors" in tcontent else None
+                am_cargo = re.search(r'^\s*authors\s*=\s*\[\s*["\']([^"\']+)["\']', tcontent, re.MULTILINE)
+                if am_cargo:
+                    meta["author"] = am_cargo.group(1).strip()
+                elif am:
+                    meta["author"] = am.group(1).strip()
+
+    pubspec = root / "pubspec.yaml"
+    if pubspec.exists():
+        pcontent = pubspec.read_text(encoding="utf-8", errors="replace")
+        if meta["version_source"] == "default":
+            pm = re.search(r'^\s*version\s*:\s*["\']?([^"\'\s+#]+)', pcontent, re.MULTILINE)
+            if pm:
+                meta["version"] = pm.group(1).strip()
+                meta["version_source"] = "pubspec.yaml"
+        if not meta["description"]:
+            dm = re.search(r'^\s*description\s*:\s*["\']?([^\n"\']+)', pcontent, re.MULTILINE)
+            if dm:
+                meta["description"] = dm.group(1).strip()
+
+    comp = root / "composer.json"
+    if comp.exists():
+        try:
+            cdata = json.loads(comp.read_text(encoding="utf-8", errors="replace"))
+            if meta["version_source"] == "default" and cdata.get("version"):
+                meta["version"] = str(cdata["version"]).strip()
+                meta["version_source"] = "composer.json"
+            if not meta["description"] and cdata.get("description"):
+                meta["description"] = str(cdata["description"])
+            if not meta["license"] and cdata.get("license"):
+                meta["license"] = str(cdata["license"])
+        except Exception:
+            pass
 
     for vtxt in ("version.txt", "VERSION"):
         vpath = root / vtxt
@@ -253,11 +319,19 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
 
     lic_file = root / "LICENSE"
     if lic_file.exists():
-        ltext = lic_file.read_text(encoding="utf-8", errors="replace")[:500]
+        ltext = lic_file.read_text(encoding="utf-8", errors="replace")[:700]
         if "MIT License" in ltext:
             meta["license"] = "MIT"
         elif "Apache License" in ltext:
             meta["license"] = "Apache-2.0"
+        elif "GNU GENERAL PUBLIC LICENSE" in ltext:
+            meta["license"] = "GPL-3.0"
+        elif "Redistribution and use in source and binary forms" in ltext:
+            meta["license"] = "BSD-3-Clause"
+        if not meta["author"]:
+            cm = re.search(r"Copyright\s+\(c\)\s+(?:\d{4}(?:-\d{4})?\s+)?([^\n]+)", ltext, re.IGNORECASE)
+            if cm:
+                meta["author"] = cm.group(1).strip()
 
     if (root / "pnpm-lock.yaml").exists():
         meta["package_manager"] = "pnpm"
@@ -271,6 +345,8 @@ def resolve_polyglot_metadata(root: Path) -> Dict[str, Any]:
         meta["package_manager"] = "poetry"
     elif (root / "Cargo.lock").exists():
         meta["package_manager"] = "cargo"
+    elif (root / "go.mod").exists():
+        meta["package_manager"] = "go"
 
     return meta
 

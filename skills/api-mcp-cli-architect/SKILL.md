@@ -1,11 +1,11 @@
 ---
 name: api-mcp-cli-architect
-description: Deterministic hexagonal transport architect, security-first scaffolder, and 21-rule protocol auditor for REST/HTTP APIs, Model Context Protocol (MCP) servers, and agent-native POSIX CLIs. Consumes .agent/backend-ledger.json to build unified transport adapters while enforcing RFC 9457 error envelopes, auth/SSRF/schema guards, MCP stdio wire purity, anti-AutoMalTool/CVE-2025-6514 firewalls, workspace confinement, env-sanitized --json/--dry-run CLI contracts, external documentation reach (/llms.txt and .md mirror routing with indirect prompt-injection sanitization), and missing MCP client capability discovery via .agent/interface-ledger.json.
+description: Deterministic polyglot hexagonal transport architect (--lang python|ts|js|go|rust reading .agent/project-blueprint.json), security-first scaffolder, and 21-rule protocol auditor for REST/HTTP APIs, Model Context Protocol (MCP) servers, and agent-native POSIX CLIs. Consumes .agent/backend-ledger.json while enforcing RFC 9457 error envelopes, auth/SSRF/schema guards, MCP stdio wire purity, anti-AutoMalTool/CVE-2025-6514 firewalls, workspace confinement, env-sanitized --json/--dry-run CLI contracts, /llms.txt/.md doc reach, and missing MCP client discovery via .agent/interface-ledger.json.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.1.0"
+  version: "1.2.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/api-mcp-cli-architect"
   category: arquitectura
@@ -113,8 +113,8 @@ python3 skills/api-mcp-cli-architect/scripts/interface_engine.py --root . \
 | `interface_engine.py --root . --audit-api` | Audit only API controllers (Auth, Schema, SSRF, CORS, RFC 9457, Thin Adapter) |
 | `interface_engine.py --root . --audit-mcp` | Audit only MCP servers & `.mcp.json` (`stdio`, AutoMalTool, Shadowing, CVE-2025-6514) |
 | `interface_engine.py --root . --audit-cli` | Audit only CLI tools (Shell Injection, Env Stripping, Workspace Bounds, `--dry-run`, `--json`) |
-| `interface_engine.py --root . --scaffold-suite <python\|ts> --name <n> --output-dir <dir>` | Generate unified hexagonal suite (`contracts` + `api` + `mcp` + `cli`) |
-| `interface_engine.py --root . --scaffold <kind> --name <n> --output <file>` | Scaffold single hardened adapter (`api-python`, `api-ts`, `mcp-python`, `mcp-ts`, `cli-python`, `cli-ts`) |
+| `interface_engine.py --root . --scaffold-suite [python\|ts\|js\|go\|rust] --lang <l> --name <n> --output-dir <dir>` | Generate unified hexagonal suite (auto-resolves `--lang` from `.agent/project-blueprint.json` if omitted) |
+| `interface_engine.py --root . --scaffold <kind> --lang <python\|ts\|js\|go\|rust> --name <n> --output <file>` | Scaffold single hardened adapter (`contracts`, `api`, `mcp`, `cli` or `<kind>-<lang>`) |
 | `interface_engine.py --root . --reach-doc "<url>"` | Route external docs via `/llms.txt` or `.md`, sanitize prompt injections, save digest to vault |
 | `interface_engine.py --root . --check-mcp-reach --intent "<need>"` | Inspect `.mcp.json` and emit pre-hardened setup guidance for missing MCP capabilities |
 | `interface_engine.py --root . --status` | Show current `interface_gate`, Risk Score, and surface inventory |

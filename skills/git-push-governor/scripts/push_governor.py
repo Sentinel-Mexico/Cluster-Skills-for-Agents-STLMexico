@@ -21,10 +21,24 @@ MANIFEST_PRIORITY = [
     "package.json",
     "pyproject.toml",
     "Cargo.toml",
+    "pubspec.yaml",
     "composer.json",
     "version.txt",
     "VERSION",
 ]
+
+
+def resolve_changelog_filename(root: Path, canonical: str) -> str:
+    """
+    Case-insensitive changelog lookup preventing duplicate CHANGELOG.md / changelog.md
+    or CHANGELOG-dev.md / changelog-dev.md on case-sensitive Linux filesystems.
+    """
+    target_low = canonical.lower()
+    if root.is_dir():
+        for entry in sorted(root.iterdir(), key=lambda p: p.name):
+            if entry.is_file() and entry.name.lower() == target_low:
+                return entry.name
+    return canonical
 
 
 def run_git(root: Path, args: List[str]) -> Tuple[int, str, str]:
@@ -87,6 +101,10 @@ def detect_polyglot_version(root: Path) -> str:
                 pass
         elif name in ("pyproject.toml", "Cargo.toml"):
             m = re.search(r'^\s*version\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
+            if m:
+                return m.group(1).strip()
+        elif name == "pubspec.yaml":
+            m = re.search(r'^\s*version\s*:\s*["\']?([^"\'\s+#]+)', content, re.MULTILINE)
             if m:
                 return m.group(1).strip()
         elif name in ("version.txt", "VERSION"):
@@ -154,7 +172,7 @@ def collect_delta_highlights(root: Path, limit: int = 8) -> List[str]:
             continue
         code = line[:2].strip()
         fpath = line[3:].strip()
-        if fpath in ("changelog.md", "CHANGELOG.md", "changelog-dev.md", ".agent/semver-ledger.json"):
+        if fpath.lower() in ("changelog.md", "changelog-dev.md") or fpath == ".agent/semver-ledger.json":
             continue
         if code in ("A", "??"):
             added.append(fpath)
@@ -306,18 +324,19 @@ def sync_changelogs_only(
     highlights = collect_delta_highlights(root)
 
     updated_files: List[str] = []
+    dev_changelog = resolve_changelog_filename(root, "CHANGELOG-dev.md")
+    main_changelog = resolve_changelog_filename(root, "CHANGELOG.md")
     if target in ("dev", "both", "all"):
         updated_files.append(
-            update_changelog_idempotent(root, "changelog-dev.md", version, level, reason, highlights)
+            update_changelog_idempotent(root, dev_changelog, version, level, reason, highlights)
         )
     if target in ("main", "both", "all"):
-        main_changelog = "CHANGELOG.md" if ((root / "CHANGELOG.md").exists() and not (root / "changelog.md").exists()) else "changelog.md"
         updated_files.append(
             update_changelog_idempotent(root, main_changelog, version, level, reason, highlights)
         )
     if target not in ("dev", "main", "both", "all", "none"):
         updated_files.append(
-            update_changelog_idempotent(root, "changelog-dev.md", version, level, reason, highlights)
+            update_changelog_idempotent(root, dev_changelog, version, level, reason, highlights)
         )
 
     return {

@@ -16,7 +16,7 @@ import urllib.request
 CACHE_TTL_SECONDS = 86400  # 24 horas
 DEFAULT_REPO = "Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
 DEFAULT_SKILL = "artisan-web-design"
-LOCAL_VERSION = "1.1.0"
+LOCAL_VERSION = "1.2.0"
 HTTP_TIMEOUT_SECONDS = 3.0
 
 
