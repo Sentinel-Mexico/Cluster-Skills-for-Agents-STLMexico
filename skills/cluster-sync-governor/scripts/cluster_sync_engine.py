@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Deterministic Cluster Sync Governor Engine (v1.0.0).
+Deterministic Cluster Sync Governor Engine (v1.1.0).
 Subsystems:
 1. Per-skill version reconciliation across skills/*/SKILL.md, check_update.py, and catalog.json (--reconcile-catalog [--auto-fix])
-2. Semantic trigger-collision Jaccard auditor across all skill descriptions (--audit-triggers)
-3. Cluster parity status reporter (--status)
+2. Bilingual documentation parity & broken link verification across root/skills/per-skill READMEs (--verify-bilingual-docs)
+3. Semantic trigger-collision Jaccard auditor across all skill descriptions (--audit-triggers)
+4. Cluster parity status reporter (--status)
 
 Zero external dependencies (Python 3.10+ standard library only).
 """
@@ -264,11 +265,140 @@ def audit_trigger_collisions(root: Path, threshold: float = 0.45) -> Tuple[int, 
     }
 
 
+_TABLE_ROW_RX = re.compile(
+    r"^\|\s*\[`([a-z0-9-]+)`\]\(([^)]+)\)[^|]*\|\s*`[^`]+`\s*\|\s*`([0-9]+\.[0-9]+\.[0-9]+[^`\s]*)`\s*\|",
+    re.MULTILINE,
+)
+_BADGE_VER_RX = re.compile(r"img\.shields\.io/badge/version-([0-9]+\.[0-9]+\.[0-9]+)-")
+
+
+def verify_bilingual_docs(root: Path) -> Tuple[int, Dict[str, Any]]:
+    """Audits EN/ES README parity, per-skill badge versions, catalog table sync, and Spanish internal links."""
+    discovered = discover_skills(root)
+    expected_versions: Dict[str, str] = {
+        sk["dir_name"]: (sk.get("version") or "1.0.0") for sk in discovered
+    }
+    catalog_path = root / "catalog.json"
+    cluster_version = ""
+    if catalog_path.is_file():
+        try:
+            cat_data = json.loads(catalog_path.read_text(encoding="utf-8"))
+            cluster_version = str((cat_data.get("cluster") or {}).get("version") or "").strip()
+        except Exception:
+            pass
+
+    errors: List[Dict[str, Any]] = []
+    checked_files: List[str] = []
+
+    index_specs = [
+        ("README.md", "en"),
+        ("README.es.md", "es"),
+        ("skills/README.md", "en"),
+        ("skills/README.es.md", "es"),
+    ]
+    for rel_path, lang in index_specs:
+        fpath = root / rel_path
+        if not fpath.is_file():
+            errors.append({"file": rel_path, "error": "Missing required documentation file"})
+            continue
+        checked_files.append(rel_path)
+        text = fpath.read_text(encoding="utf-8", errors="replace")
+
+        if rel_path in {"README.md", "README.es.md"} and cluster_version:
+            bm = _BADGE_VER_RX.search(text)
+            if not bm:
+                errors.append({"file": rel_path, "error": "Missing cluster version badge"})
+            elif bm.group(1) != cluster_version:
+                errors.append({
+                    "file": rel_path,
+                    "error": f"Cluster badge version '{bm.group(1)}' != catalog cluster.version '{cluster_version}'",
+                })
+
+        if rel_path == "README.es.md":
+            for ln in text.splitlines():
+                if re.search(r"\]\(skills/README\.md\)", ln) and "skills/README.es.md" not in ln:
+                    errors.append({
+                        "file": rel_path,
+                        "error": "Broken bilingual link: references English 'skills/README.md' instead of 'skills/README.es.md'",
+                    })
+                    break
+        if rel_path == "skills/README.es.md":
+            for ln in text.splitlines():
+                if re.search(r"\]\(\.\./README\.md\)", ln) and "../README.es.md" not in ln:
+                    errors.append({
+                        "file": rel_path,
+                        "error": "Broken bilingual link: references English '../README.md' instead of '../README.es.md'",
+                    })
+                    break
+
+        found_rows: Dict[str, Tuple[str, str]] = {}
+        for sid, link_target, row_ver in _TABLE_ROW_RX.findall(text):
+            found_rows[sid] = (link_target, row_ver)
+            if sid not in expected_versions:
+                errors.append({"file": rel_path, "skill": sid, "error": "Orphan skill row in documentation table"})
+                continue
+            if row_ver != expected_versions[sid]:
+                errors.append({
+                    "file": rel_path,
+                    "skill": sid,
+                    "error": f"Version mismatch in table: found '{row_ver}', expected '{expected_versions[sid]}'",
+                })
+            expected_suffix = "README.es.md" if lang == "es" else "README.md"
+            if not link_target.endswith(expected_suffix):
+                errors.append({
+                    "file": rel_path,
+                    "skill": sid,
+                    "error": f"Language link mismatch: '{link_target}' should target '{expected_suffix}'",
+                })
+
+        for sid in sorted(expected_versions):
+            if sid not in found_rows:
+                errors.append({"file": rel_path, "skill": sid, "error": "Missing skill row in documentation table"})
+
+    for sk in discovered:
+        sid = sk["dir_name"]
+        auth_ver = expected_versions[sid]
+        for fname in ("README.md", "README.es.md"):
+            rel_doc = f"skills/{sid}/{fname}"
+            doc_path = root / rel_doc
+            if not doc_path.is_file():
+                errors.append({"file": rel_doc, "skill": sid, "error": "Missing bilingual skill README"})
+                continue
+            checked_files.append(rel_doc)
+            doc_text = doc_path.read_text(encoding="utf-8", errors="replace")
+            bm = _BADGE_VER_RX.search(doc_text)
+            if not bm:
+                errors.append({"file": rel_doc, "skill": sid, "error": "Missing skill version badge"})
+            elif bm.group(1) != auth_ver:
+                errors.append({
+                    "file": rel_doc,
+                    "skill": sid,
+                    "error": f"Skill badge version '{bm.group(1)}' != SKILL.md '{auth_ver}'",
+                })
+            if "[English](README.md)" not in doc_text or "[Español](README.es.md)" not in doc_text:
+                errors.append({
+                    "file": rel_doc,
+                    "skill": sid,
+                    "error": "Missing '[English](README.md) | [Español](README.es.md)' language switcher",
+                })
+
+    ok = len(errors) == 0
+    return (0 if ok else 1), {
+        "status": "PASSED" if ok else "BILINGUAL_DOC_DRIFT",
+        "cluster_version": cluster_version,
+        "skills_audited": len(discovered),
+        "docs_checked": len(checked_files),
+        "errors_count": len(errors),
+        "errors": errors,
+    }
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Cluster Sync Governor v1.0.0")
+    parser = argparse.ArgumentParser(description="Cluster Sync Governor v1.1.0")
     parser.add_argument("--root", type=str, default=".", help="Cluster repository root")
     parser.add_argument("--reconcile-catalog", action="store_true", help="Verify/sync versions across SKILL.md, check_update.py, and catalog.json")
     parser.add_argument("--auto-fix", action="store_true", help="Write synchronized versions into check_update.py and catalog.json")
+    parser.add_argument("--verify-bilingual-docs", action="store_true", help="Verify EN/ES README table parity, badge versions, and bilingual links")
     parser.add_argument("--audit-triggers", action="store_true", help="Audit SKILL.md descriptions for semantic trigger collisions")
     parser.add_argument("--threshold", type=float, default=0.45, help="Jaccard collision threshold (default: 0.45)")
     parser.add_argument("--status", action="store_true", help="Print cluster inventory & parity status summary")
@@ -281,6 +411,11 @@ def main() -> int:
 
     if args.reconcile_catalog:
         code, payload = reconcile_catalog(root, auto_fix=args.auto_fix)
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return code
+
+    if args.verify_bilingual_docs:
+        code, payload = verify_bilingual_docs(root)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return code
 

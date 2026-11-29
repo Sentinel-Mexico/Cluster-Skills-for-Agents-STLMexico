@@ -1,13 +1,13 @@
 # DB Migration Governor (`db-migration-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-arquitectura-0EA5E9?style=for-the-badge)](../README.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Deterministic database schema diffing, zero-downtime DDL security firewall, and idempotent executable SQL compiler (`v1.0.0`) across **PostgreSQL**, **MySQL**, and **SQLite**.
+Deterministic database schema diffing, zero-downtime DDL security firewall, and idempotent executable migration compiler (`v1.1.0`) across **12 SQL & NoSQL engines** with selectable `id_strategy`, `delete_policy`, and `tenancy_policy`.
 
 ---
 

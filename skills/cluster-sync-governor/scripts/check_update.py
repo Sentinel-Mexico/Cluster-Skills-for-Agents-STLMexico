@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 SKILL_NAME = "cluster-sync-governor"
-LOCAL_VERSION = "1.0.0"
+LOCAL_VERSION = "1.1.0"
 REMOTE_CATALOG_URL = (
     "https://raw.githubusercontent.com/Sentinel-Mexico/"
     "Cluster-Skills-for-Agents-STLMexico/main/catalog.json"

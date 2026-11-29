@@ -1,13 +1,13 @@
 # Gobernador de Migraciones BD y SQL (`db-migration-governor`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-arquitectura-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Auditor determinista de esquemas de bases de datos, cortafuegos DDL *zero-downtime* y compilador de migraciones SQL ejecutables e idempotentes (`v1.0.0`) para **PostgreSQL**, **MySQL** y **SQLite**.
+Auditor determinista de esquemas de bases de datos, cortafuegos DDL *zero-downtime* y compilador de migraciones ejecutables (`v1.1.0`) para **12 motores SQL y NoSQL** con políticas seleccionables (`--id-strategy`, `--delete-policy`, `--tenancy-policy`).
 
 ---
 

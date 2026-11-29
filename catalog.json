@@ -5,7 +5,7 @@
     "organization": "Sentinel México",
     "repository": "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico",
     "standard": "agentskills.io",
-    "version": "2.18.0",
+    "version": "2.19.0",
     "language": "es"
   },
   "categories": [
@@ -76,13 +76,13 @@
     {
       "id": "seo-aeo-geo-content-architect",
       "name": "SEO, AEO & GEO Content Architect",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "contenido",
       "status": "active",
       "path": "skills/seo-aeo-geo-content-architect",
-      "description": "Arquitecto integral de contenidos y datos estructurados para SEO tradicional, AEO (Answer Engine Optimization) y GEO (Generative Engine Optimization) con auditoría determinista de chunking RAG, reglas GEO-bench, cortafuegos sintáctico y validador JSON-LD @graph.",
+      "description": "Arquitecto integral de contenidos y datos estructurados para SEO, AEO y GEO con políticas seleccionables de visibilidad IA (--visibility-policy public-growth|selective-ai|private-noindex), perfil de tono (--tone-profile), auditoría RAG, reglas GEO-bench, cortafuegos sintáctico, validador JSON-LD @graph y gobernanza robots.txt/llms.txt.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["seo", "aeo", "geo", "json-ld", "eeat", "rag-chunking", "llms-txt"],
+      "tags": ["seo", "aeo", "geo", "json-ld", "eeat", "rag-chunking", "llms-txt", "visibility-policy"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor"]
     },
     {
@@ -196,25 +196,25 @@
     {
       "id": "sec-perf-governor",
       "name": "Security & Performance Governor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "seguridad",
       "status": "active",
       "path": "skills/sec-perf-governor",
-      "description": "Auditor determinista de seguridad y rendimiento con cobertura aditiva (.agent/sec-perf-ledger.json), caza OWASP/CWE/AI-LLM y cuellos de botella de recursos, validación adversarial tri-estado (confirmed, needs_validation, rejected), preservación estética UX y compuerta de aprobación humana antes de parchar.",
+      "description": "Auditor determinista de seguridad y rendimiento políglota (28 extensiones: .py, .ts/.js, .go, .rs, .cs, .java, .kt, .swift, .dart, .rb, .ex, .c/.cpp, .zig) con contexto de ejecución (--runtime-context auto|web-server|cli|library|worker), cobertura aditiva (.agent/sec-perf-ledger.json), veredictos tri-estado y compuerta humana.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["security", "performance", "owasp", "cwe", "adversarial-audit", "resource-exhaustion"],
+      "tags": ["security", "performance", "owasp", "cwe", "polyglot", "runtime-context", "adversarial-audit"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
       "id": "backend-core-governor",
       "name": "Backend Core Governor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "arquitectura",
       "status": "active",
       "path": "skills/backend-core-governor",
-      "description": "Gobernador determinista del núcleo backend, capa de datos/ORM/migraciones, paridad 100% de variables de entorno contra .env.example, frontera cliente/servidor, purga de mocks de vibecoding y resiliencia de servicios, exportando .agent/backend-ledger.json para handshake con constructores API, MCP y CLI.",
+      "description": "Gobernador determinista políglota del núcleo backend (Python, TS/JS, Go, Rust, C#, Java, Kotlin, Dart, Swift, PHP, Ruby, Elixir, C/C++, Zig) con estilo arquitectónico seleccionable (--arch-style layered|hexagonal|mvc|modular-monolith|serverless|microservices), paridad 100% .env.example, purga de mocks y handshake .agent/backend-ledger.json.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["backend", "env-parity", "data-layer", "orm", "migrations", "anti-mock", "resilience"],
+      "tags": ["backend", "env-parity", "polyglot", "arch-style", "orm", "anti-mock", "resilience"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
@@ -244,25 +244,25 @@
     {
       "id": "db-migration-governor",
       "name": "DB Migration Governor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "arquitectura",
       "status": "active",
       "path": "skills/db-migration-governor",
-      "description": "Gobernador determinista de esquemas de bases de datos, cortafuegos DDL zero-downtime de 10 reglas y compilador de migraciones SQL ejecutables (UP + ROLLBACK) para Prisma, Drizzle, TypeORM, SQLAlchemy/Django y SQL crudo mediante .agent/db-schema-ledger.json.",
+      "description": "Gobernador determinista de esquemas SQL y NoSQL (--dialect postgresql|mysql|mariadb|sqlite|mssql|oracle|cockroachdb|mongodb|dynamodb|firestore|redis|custom) con políticas seleccionables (--id-strategy, --delete-policy, --tenancy-policy desde .agent/project-blueprint.json), cortafuegos zero-downtime y migraciones UP/ROLLBACK ejecutables.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["database", "sql", "migrations", "zero-downtime", "orm", "schema-diff", "data-security"],
+      "tags": ["database", "sql", "nosql", "migrations", "zero-downtime", "tenancy-policy", "data-security"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     },
     {
       "id": "cluster-sync-governor",
       "name": "Cluster Sync Governor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "gobernanza",
       "status": "active",
       "path": "skills/cluster-sync-governor",
-      "description": "Auditor de paridad del catálogo y detector de colisiones semánticas de disparo (--reconcile-catalog --auto-fix, --audit-triggers) entre skills/*/SKILL.md, check_update.py y catalog.json.",
+      "description": "Auditor de paridad del catálogo, verificador documental bilingüe EN/ES (--verify-bilingual-docs) y detector de colisiones semánticas (--reconcile-catalog --auto-fix, --audit-triggers) entre skills/*/SKILL.md, check_update.py, catalog.json y READMEs.",
       "authors": ["Sentinel Mexico"],
-      "tags": ["cluster-sync", "catalog", "trigger-collision", "reconciliation", "governance"],
+      "tags": ["cluster-sync", "catalog", "bilingual-docs", "trigger-collision", "reconciliation", "governance"],
       "runtimes": ["universal", "antigravity", "claude-code", "cursor", "codex", "gemini-cli", "windsurf"]
     }
   ]

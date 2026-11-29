@@ -32,8 +32,12 @@ EXCLUDED_DIRS: Set[str] = {
 
 SCANNABLE_EXTENSIONS: Set[str] = {
     ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
-    ".go", ".rs", ".php", ".sh", ".sql", ".html", ".vue", ".svelte"
+    ".go", ".rs", ".php", ".sh", ".sql", ".html", ".vue", ".svelte",
+    ".cs", ".java", ".kt", ".kts", ".swift", ".dart", ".rb",
+    ".ex", ".exs", ".c", ".cpp", ".h", ".hpp", ".zig"
 }
+
+VALID_RUNTIME_CONTEXTS = ("auto", "web-server", "cli", "library", "worker")
 
 VALID_VERDICTS: Set[str] = {"candidate", "confirmed", "needs_validation", "rejected"}
 VALID_SEVERITIES: Set[str] = {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
@@ -390,7 +394,57 @@ def analyze_python_ast_deep(content: str, rel_path: str) -> List[Dict[str, Any]]
     return results
 
 
-def scan_single_file(root: Path, rel_path: str) -> Tuple[List[str], List[Dict[str, Any]]]:
+_LOOP_CONTEXT_RE = re.compile(
+    r"(?:\bfor\s*\(|\bfor\s+[A-Za-z0-9_,\s]+\s+in\b|\bwhile\s*\(|\bwhile\s+|\.(?:forEach|map|flatMap|reduce|filter)\s*\()"
+)
+_ASYNC_CONTEXT_RE = re.compile(
+    r"(?:\basync\s+(?:def|function)\b|\basync\s*\([^)]*\)\s*=>|\basync\s+[A-Za-z0-9_]+\s*=>)"
+)
+
+
+def resolve_runtime_context(root: Path, explicit_context: Optional[str] = None) -> str:
+    """Resolve runtime context from CLI flag or .agent/project-blueprint.json."""
+    if explicit_context and explicit_context != "auto" and explicit_context in VALID_RUNTIME_CONTEXTS:
+        return explicit_context
+
+    bp_path = root / ".agent" / "project-blueprint.json"
+    if bp_path.exists():
+        try:
+            bp = json.loads(bp_path.read_text(encoding="utf-8"))
+            explicit_bp = str(bp.get("runtime_context") or "").strip().lower()
+            if explicit_bp in {"web-server", "cli", "library", "worker"}:
+                return explicit_bp
+            project_type = str(bp.get("project_type") or "").strip().lower()
+            caps = bp.get("enabled_capabilities") or {}
+            if "cli" in project_type:
+                return "cli"
+            if "library" in project_type or "sdk" in project_type:
+                return "library"
+            if isinstance(caps, dict) and caps.get("cli") and not caps.get("api") and "web" not in project_type:
+                return "cli"
+        except Exception:
+            pass
+    return "auto"
+
+
+def _is_inside_loop_or_async(content: str, match_start: int) -> bool:
+    """Check whether match_start sits inside an explicit loop or enclosing async block."""
+    preceding_lines = content[:match_start].splitlines()
+    recent_loop_window = "\n".join(preceding_lines[-8:])
+    if _LOOP_CONTEXT_RE.search(recent_loop_window):
+        return True
+
+    # Scan backwards up to 35 lines for the innermost function signature; if async, keep SYNC_IO warning.
+    for line in reversed(preceding_lines[-35:]):
+        stripped = line.strip()
+        if _ASYNC_CONTEXT_RE.search(stripped):
+            return True
+        if re.match(r"^(?:def|function|export\s+function|const\s+[A-Za-z0-9_]+\s*=\s*\()\b", stripped):
+            return False
+    return False
+
+
+def scan_single_file(root: Path, rel_path: str, runtime_context: str = "auto") -> Tuple[List[str], List[Dict[str, Any]]]:
     """
     Scans a single source file for trust-boundary entry surfaces, security vulnerabilities,
     and performance bottlenecks.
@@ -452,8 +506,19 @@ def scan_single_file(root: Path, rel_path: str) -> Tuple[List[str], List[Dict[st
             })
 
     # 3. Lexical Performance & Resource-Exhaustion Rules
+    effective_cli_or_library = (
+        runtime_context in {"cli", "library"}
+        or (
+            runtime_context == "auto"
+            and "CLI_OR_ARGV_INPUT" in surfaces
+            and "HTTP_ENDPOINT" not in surfaces
+        )
+    )
     for rule_code, perf_class, cwe, severity, pattern, title, remediation in PERFORMANCE_RULES:
         for match in pattern.finditer(content):
+            if rule_code == "SYNC_IO_IN_RUNTIME" and effective_cli_or_library:
+                if not _is_inside_loop_or_async(content, match.start()):
+                    continue
             line_num = content[:match.start()].count("\n") + 1
             snippet = match.group(0).strip().replace("\n", " ")[:110]
             candidates.append({
@@ -501,8 +566,10 @@ def execute_additive_scan(
     root: Path,
     mode: str,
     explicit_files: Optional[List[str]] = None,
-    force_rescan: bool = False
+    force_rescan: bool = False,
+    runtime_context: str = "auto"
 ) -> Dict[str, Any]:
+    resolved_context = resolve_runtime_context(root, runtime_context)
     ledger = load_sec_perf_ledger(root)
     direct_targets, blast_dependents = resolve_target_files(root, mode, explicit_files)
     all_targets = sorted(set(direct_targets) | set(blast_dependents))
@@ -558,7 +625,7 @@ def execute_additive_scan(
         for sid in stale_ids:
             del existing_findings[sid]
 
-        surfaces, raw_candidates = scan_single_file(root, rel_path)
+        surfaces, raw_candidates = scan_single_file(root, rel_path, runtime_context=resolved_context)
         if surfaces:
             entry_surfaces_map.append({"file": rel_path, "surfaces": surfaces})
 
@@ -644,6 +711,7 @@ def execute_additive_scan(
     return {
         "status": "scan_complete",
         "mode": mode,
+        "runtime_context": resolved_context,
         "audit_gate": ledger["audit_gate"],
         "coverage_summary": {
             "scanned_now": len(scanned_files_now),
@@ -840,6 +908,12 @@ def main() -> int:
     parser.add_argument("--mode", choices=["delta", "full"], default="delta", help="Scan mode: 'delta' (modified + blast radius) or 'full'")
     parser.add_argument("--files", nargs="*", help="Explicit relative file paths to scan")
     parser.add_argument("--force", action="store_true", help="Force re-scan even if file node_sig is cached in coverage_units")
+    parser.add_argument(
+        "--runtime-context",
+        choices=list(VALID_RUNTIME_CONTEXTS),
+        default="auto",
+        help="Runtime profile (auto|web-server|cli|library|worker) for context-aware perf rules"
+    )
     parser.add_argument("--record-verdict", type=str, metavar="FINDING_ID", help="Record adversarial verdict for a finding ID (e.g. SEC-1)")
     parser.add_argument("--verdict", choices=["confirmed", "needs_validation", "rejected"], help="Tri-state verdict to assign")
     parser.add_argument("--severity", choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"], help="Severity for confirmed findings")
@@ -899,7 +973,8 @@ def main() -> int:
             root=root,
             mode=args.mode,
             explicit_files=args.files,
-            force_rescan=args.force
+            force_rescan=args.force,
+            runtime_context=args.runtime_context
         )
         print(json.dumps(res, indent=2))
         return 0

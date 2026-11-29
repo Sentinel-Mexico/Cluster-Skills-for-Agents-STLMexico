@@ -1,11 +1,11 @@
 ---
 name: sec-perf-governor
-description: Deterministic security auditor, adversarial vulnerability verifier, and runtime performance governor for vibecoding and production releases. Combines additive coverage-led security hunting (OWASP, CWE, AI/LLM prompt-injection, auth boundaries, secrets) with resource-exhaustion and latency bottleneck detection via .agent/sec-perf-ledger.json. Enforces tri-state verdicts (confirmed, needs_validation, rejected), preserves UI aesthetics, and requires explicit human approval before patching.
+description: Deterministic security auditor, adversarial vulnerability verifier, and runtime performance governor for polyglot vibecoding and production releases. Combines additive coverage-led security hunting (OWASP, CWE, AI/LLM prompt-injection, auth boundaries, secrets) with context-aware resource-exhaustion detection (CLI/library vs web-server) via .agent/sec-perf-ledger.json, enforcing tri-state verdicts (confirmed, needs_validation, rejected) and human approval before patching.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/sec-perf-governor"
   category: seguridad
@@ -50,9 +50,11 @@ Run the zero-dependency Python engine to map trust boundaries, update the additi
 # Vibecoding Delta Mode (default): scans git-modified files + 1-hop topology dependents
 python3 skills/sec-perf-governor/scripts/sec_perf_engine.py --root . --scan --mode delta
 
-# Full Repository Audit Mode: maps all trust boundaries and audits 100% of coverage units
-python3 skills/sec-perf-governor/scripts/sec_perf_engine.py --root . --scan --mode full
+# Full Repository Audit Mode with explicit runtime context (auto|web-server|cli|library|worker)
+python3 skills/sec-perf-governor/scripts/sec_perf_engine.py --root . --scan --mode full --runtime-context cli
 ```
+
+`--runtime-context` (or `.agent/project-blueprint.json` `project_type` / `enabled_capabilities.cli`) scans 28 polyglot extensions (`.py`, `.ts/.js`, `.go`, `.rs`, `.cs`, `.java`, `.kt/.kts`, `.swift`, `.dart`, `.rb`, `.ex/.exs`, `.c/.cpp/.h/.hpp`, `.zig`, `.php`, `.sh`, `.sql`) and suppresses false-positive `SYNC_IO_IN_RUNTIME` warnings on top-level CLI/library initialization while still flagging blocking I/O inside loops or `async` handlers.
 
 The engine inspects 10 Security & Performance classes:
 - **Security (`SEC-*`):** Hardcoded high-entropy secrets (CWE-798), Command/Code Injection (CWE-78/94), SQL/NoSQL String Concatenation (CWE-89), XSS & Unsafe DOM Sinks (CWE-79), SSRF & Unvalidated Redirects (CWE-918), Path Traversal (CWE-22), Unsafe Deserialization (CWE-502), AI/LLM Prompt Injection & Unsanitized Model Output Execution (`AI-LLM`), Permissive CORS/Auth Bypass, and Prototype Pollution.
@@ -131,7 +133,7 @@ Once the user authorizes specific IDs:
 
 | Command | Action |
 | :--- | :--- |
-| `sec_perf_engine.py --root . --scan --mode delta` | Fast additive scan on modified files + 1-hop blast-radius |
+| `sec_perf_engine.py --root . --scan --mode delta --runtime-context auto` | Fast additive scan on modified files + 1-hop blast-radius (reads `.agent/project-blueprint.json`) |
 | `sec_perf_engine.py --root . --scan --mode full` | Full repository reconnaissance, trust-boundary map & coverage hunt |
 | `sec_perf_engine.py --root . --record-verdict <ID> --verdict <v>` | Record `confirmed`, `needs_validation`, or `rejected` in ledger |
 | `sec_perf_engine.py --root . --validate-ledger` | Validate `.agent/sec-perf-ledger.json` schema and verdict invariants |

@@ -1,11 +1,11 @@
 ---
 name: seo-aeo-geo-content-architect
-description: "Activar siempre que el usuario pida redactar, estructurar, auditar u optimizar páginas web (Home, Landings de servicio/producto, páginas pilar), artículos de blog, casos de estudio, metadatos o marcado Schema para posicionar en Google tradicional, AI Overviews, fragmentos destacados o motores generativos (ChatGPT, Perplexity, Gemini, Claude)."
+description: "Activar siempre que el usuario pida redactar, estructurar, auditar u optimizar páginas web (Home, Landings, páginas pilar), artículos de blog, casos de estudio, metadatos o marcado Schema JSON-LD (@graph), o definir políticas de indexación (--visibility-policy [public-growth|selective-ai|private-noindex]) y voz narrativa (--tone-profile [brand-custom|conversational|storytelling|editorial|academic|geo-strict]) para Google, SaaS privados o motores generativos."
 license: MIT
 compatibility: Universal (Python 3.10+, Markdown, HTML5 SSR, JSON-LD Schema.org)
 metadata:
   author: "Sentinel Mexico"
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/seo-aeo-geo-content-architect"
 allowed-tools: Bash(python3:*) Read Write
@@ -101,16 +101,20 @@ Renderiza todo dato, lista y tabla en HTML semántico nativo servido desde el se
 
 ---
 
-## Stage 7: Matriz por Motor, Gobernanza y Validación Determinista
+## Stage 7: Políticas de Visibilidad, Tono de Voz y Validación Determinista
 
-1. Ajusta palancas por motor leyendo `references/engine-adaptation-matrix.md`.
-2. Genera la entrega siguiendo el esquema exacto de `assets/output-blueprint.md` (4 Bloques: Ficha Estratégica y Metadatos, Cuerpo SEO+AEO+GEO, Activos Multimodales, JSON-LD + Nota de Gobernanza).
-3. Ejecuta siempre la verificación determinista antes de entregar:
+1. **Política de Visibilidad (`--visibility-policy`)** *(lee `.agent/project-blueprint.json` si existe)*:
+   - `public-growth` *(default en sitios públicos)*: indexabilidad completa SEO/AEO/GEO, JSON-LD `@graph` y `/llms.txt`.
+   - `selective-ai`: permite buscadores tradicionales (`Googlebot`, `Bingbot`) mientras bloquea bots de entrenamiento IA (`GPTBot`, `ClaudeBot`, `CCBot`, `Google-Extended`, `Bytespider` o `--block-ai-bots`).
+   - `private-noindex` *(Dashboards privados, SaaS detrás de login, intranets)*: exige `<meta name="robots" content="noindex, nofollow">` / `X-Robots-Tag: noindex`, `Disallow: /` en `robots.txt` y **prohíbe** `/llms.txt` público.
+2. **Libertad de Voz y Estilo Narrativo (`--tone-profile`):**
+   - Soporta `brand-custom | conversational | storytelling | editorial | academic | geo-strict`. Cuando es `brand-custom`, `conversational` o `storytelling`, `--lint` valida estructura técnica (un `<h1>`, metadatos y JSON-LD válido) sin imponer tono enciclopédico rígido.
+3. Ajusta palancas leyendo `references/engine-adaptation-matrix.md` y ejecuta la verificación determinista:
 
 ```bash
-python3 scripts/seo_geo_aeo_engine.py --lint --file <ruta_documento>
+python3 scripts/seo_geo_aeo_engine.py --lint --file <ruta_documento> --visibility-policy <p> --tone-profile <t>
 python3 scripts/seo_geo_aeo_engine.py --validate-schema --file <ruta_documento>
-python3 scripts/seo_geo_aeo_engine.py --governance --domain "<https_url>" --title "<Marca>"
+python3 scripts/seo_geo_aeo_engine.py --governance --visibility-policy <p> --domain "<https_url>" --title "<Marca>"
 ```
 
 Si `--lint` o `--validate-schema` devuelven `"status": "FAIL"`, corrige el documento y revalida hasta obtener `"status": "PASS"`.

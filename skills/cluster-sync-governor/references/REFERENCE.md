@@ -7,7 +7,15 @@
 
 When `--auto-fix` is passed, mismatched `check_update.py` constants and `catalog.json` skill entries are synchronized atomically without altering `catalog.json`'s cluster-level `"version"`.
 
-## 2. Semantic Trigger Collision Auditing
+## 2. Bilingual Documentation Parity (`--verify-bilingual-docs`)
+`cluster_sync_engine.py --verify-bilingual-docs` audits:
+- Root `README.md` and `README.es.md` badge alignment with `catalog.json` `cluster.version`.
+- Skill index table completeness, version parity against `SKILL.md`, and EN/ES target links (`README.md` vs `README.es.md`) in root and `skills/` index docs, plus rejecting English `skills/README.md` references inside `README.es.md`.
+- Every `skills/<skill>/README.md` and `skills/<skill>/README.es.md` version badge and `[English](README.md) | [Español](README.es.md)` switcher.
+
+---
+
+## 3. Semantic Trigger Collision Auditing
 `cluster_sync_engine.py --audit-triggers` tokenizes every `SKILL.md` frontmatter `description`, removes language stop words and shared boilerplate terms, validates the `1–1024` character limit, and computes pairwise Jaccard similarity:
 
 $$\mathrm{Jaccard}(A, B) = \frac{|T_A \cap T_B|}{|T_A \cup T_B|}$$

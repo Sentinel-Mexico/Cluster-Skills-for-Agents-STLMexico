@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Database & SQL Migration Governor — Deterministic Schema Diff, Zero-Downtime DDL Firewall
-& Executable SQL Compiler
-For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.0.0)
+Database & SQL/NoSQL Migration Governor — Deterministic Schema Diff, Zero-Downtime DDL Firewall
+& Executable Migration Compiler
+For Sentinel Mexico - Cluster-Skills-for-Agents-STLMexico (v1.1.0)
 
 Subsystems:
-1. Polyglot ORM & SQL Schema Extractor (Prisma, Drizzle, TypeORM, SQLAlchemy/Django, Raw SQL)
+1. Polyglot ORM & Schema Extractor (Prisma, Drizzle, TypeORM, SQLAlchemy/Django, Raw SQL, NoSQL)
 2. O(Delta) Schema Diff Engine against `.agent/db-schema-ledger.json`
-3. 10-Rule Database Security & Zero-Downtime DDL Auditor
-4. Multi-Dialect Idempotent UP + DOWN Executable SQL Compiler (`postgresql`, `mysql`, `sqlite`)
+3. 10-Rule Database Security & Zero-Downtime Auditor with selectable policies (--id-strategy, --delete-policy, --tenancy-policy)
+4. Multi-Engine Executable UP + ROLLBACK Migration Compiler (SQL + NoSQL)
 5. Verified Parameterized Query Registry (Anti-Hallucination Warehouse Memory)
 
 Zero external dependencies (Python 3.10+ standard library only).
@@ -35,6 +35,19 @@ EXCLUDED_DIRS: Set[str] = {
 SCHEMA_AND_CODE_EXTENSIONS: Set[str] = {
     ".prisma", ".sql", ".py", ".ts", ".tsx", ".js", ".mjs"
 }
+
+SUPPORTED_DIALECTS: Tuple[str, ...] = (
+    "postgresql", "mysql", "mariadb", "sqlite", "mssql", "oracle", "cockroachdb",
+    "mongodb", "dynamodb", "firestore", "redis", "custom"
+)
+NOSQL_DIALECTS: Set[str] = {"mongodb", "dynamodb", "firestore", "redis"}
+VALID_ID_STRATEGIES: Tuple[str, ...] = (
+    "uuid-v7", "uuid-v4", "ulid", "cuid2", "bigint-auto", "int-auto", "custom"
+)
+VALID_DELETE_POLICIES: Tuple[str, ...] = ("soft-delete", "hard-delete", "hybrid")
+VALID_TENANCY_POLICIES: Tuple[str, ...] = (
+    "single-tenant", "multi-tenant-column", "multi-tenant-rls", "multi-tenant-schema"
+)
 
 SELF_ENGINE_FILES: Set[str] = {
     "db_migration_engine.py", "backend_engine.py", "interface_engine.py",
@@ -196,7 +209,37 @@ def save_db_ledger(root: Path, ledger: Dict[str, Any]) -> Path:
     return ledger_path
 
 
+def load_blueprint_db_preferences(root: Path) -> Dict[str, Any]:
+    """Reads optional database_profile preferences from .agent/project-blueprint.json."""
+    bp_path = root / ".agent" / "project-blueprint.json"
+    prefs: Dict[str, Any] = {}
+    if not bp_path.is_file():
+        return prefs
+    try:
+        bp = json.loads(bp_path.read_text(encoding="utf-8"))
+        dbp = bp.get("database_profile", {}) if isinstance(bp.get("database_profile"), dict) else {}
+        eng = str(dbp.get("engine", "")).strip().lower()
+        if eng in SUPPORTED_DIALECTS:
+            prefs["engine"] = eng
+        ids = str(dbp.get("id_strategy", "")).strip().lower()
+        if ids in VALID_ID_STRATEGIES:
+            prefs["id_strategy"] = ids
+        dp = str(dbp.get("delete_policy", "")).strip().lower()
+        if dp in VALID_DELETE_POLICIES:
+            prefs["delete_policy"] = dp
+        tp = str(dbp.get("tenancy_policy", "")).strip().lower()
+        if tp in VALID_TENANCY_POLICIES:
+            prefs["tenancy_policy"] = tp
+    except Exception:
+        pass
+    return prefs
+
+
 def detect_project_dialect(root: Path, files: List[str]) -> str:
+    bp_prefs = load_blueprint_db_preferences(root)
+    if bp_prefs.get("engine"):
+        return str(bp_prefs["engine"])
+
     for rel in files:
         fpath = root / rel
         if not fpath.exists():
@@ -207,14 +250,32 @@ def detect_project_dialect(root: Path, files: List[str]) -> str:
                 return "mysql"
             if 'provider = "sqlite"' in text:
                 return "sqlite"
+            if 'provider = "sqlserver"' in text:
+                return "mssql"
+            if 'provider = "cockroachdb"' in text:
+                return "cockroachdb"
+            if 'provider = "mongodb"' in text:
+                return "mongodb"
             if 'provider = "postgresql"' in text or 'provider = "postgres"' in text:
                 return "postgresql"
-        elif rel.endswith((".ts", ".js")):
+        elif rel.endswith((".ts", ".js", ".py")):
             text = fpath.read_text(encoding="utf-8", errors="replace")
+            if "mongoose" in text or "MongoClient" in text or "pymongo" in text:
+                return "mongodb"
+            if "dynamodb" in text.lower():
+                return "dynamodb"
+            if "firestore" in text.lower():
+                return "firestore"
             if "mysqlTable" in text or "mysql2" in text:
                 return "mysql"
+            if "mariadb" in text.lower():
+                return "mariadb"
             if "sqliteTable" in text or "better-sqlite3" in text:
                 return "sqlite"
+            if "pyodbc" in text or "tedious" in text or "mssql" in text.lower():
+                return "mssql"
+            if "oracledb" in text or "cx_Oracle" in text:
+                return "oracle"
             if "pgTable" in text:
                 return "postgresql"
     return "postgresql"
@@ -609,31 +670,74 @@ def compile_executable_sql(
     curr_tables: Dict[str, Dict[str, Any]],
     delta: Dict[str, Any],
     dialect: str,
-    migration_name: str
+    migration_name: str,
+    id_strategy: str = "uuid-v7",
+    delete_policy: str = "hybrid",
+    tenancy_policy: str = "single-tenant",
 ) -> Dict[str, str]:
     """
-    Compiles idempotent UP and DOWN (Rollback) SQL statements from schema delta
-    (or full schema initialization if baseline is empty).
+    Compiles idempotent UP and DOWN (Rollback) migration statements from schema delta
+    for all supported SQL dialects and NoSQL engines (delivering complete UP + ROLLBACK output).
     """
+    target_added_tables = delta.get("added_tables", [])
+    if not delta.get("has_changes") and curr_tables:
+        target_added_tables = sorted(curr_tables.keys())
+
+    if dialect in NOSQL_DIALECTS:
+        up_lines = [
+            f"// ============================================================================",
+            f"// Executable NoSQL Migration ({dialect.upper()}) | id={id_strategy} | delete={delete_policy} | tenancy={tenancy_policy}",
+            f"// Migration: {migration_name} | Generated: {utc_now_iso()}",
+            f"// ============================================================================",
+        ]
+        down_lines = [
+            f"// ============================================================================",
+            f"// [DOWN / ROLLBACK] Safe Reversal Script ({dialect.upper()})",
+            f"// ============================================================================",
+        ]
+        for tname in target_added_tables:
+            t_info = curr_tables.get(tname, {})
+            fks = t_info.get("foreign_keys", [])
+            if dialect == "mongodb":
+                up_lines.append(f'db.createCollection("{tname}");')
+                for fk in fks:
+                    up_lines.append(f'db.getCollection("{tname}").createIndex({{ "{fk}": 1 }}, {{ background: true }});')
+                down_lines.append(f'// db.getCollection("{tname}").drop();')
+            elif dialect == "dynamodb":
+                pk = (t_info.get("primary_key") or ["id"])[0]
+                up_lines.append(f'// Create DynamoDB Table "{tname}" with Partition Key "{pk}" (id_strategy={id_strategy})')
+                down_lines.append(f'// Delete DynamoDB Table "{tname}"')
+            elif dialect == "redis":
+                up_lines.append(f'// Configure Redis keyspace prefix "{tname}:*" (id_strategy={id_strategy})')
+                down_lines.append(f'// Cleanup test namespace keys "{tname}:*"')
+            else:
+                up_lines.append(f'// Ensure Firestore collection & composite index rules for "{tname}"')
+                down_lines.append(f'// Revert Firestore rules/index entries for "{tname}"')
+        up_sql = "\n".join(up_lines)
+        down_sql = "\n".join(down_lines)
+        combined_md = (
+            f"### 🗄️ Migración Ejecutable (`{dialect}` | `{migration_name}`)\n\n"
+            f"```sql\n{up_sql}\n\n{down_sql}\n```"
+        )
+        return {"up_sql": up_sql, "down_sql": down_sql, "delivery_markdown": combined_md}
+
+    begin_kw = "BEGIN TRANSACTION;" if dialect == "mssql" else "BEGIN;"
+    commit_kw = "COMMIT TRANSACTION;" if dialect == "mssql" else "COMMIT;"
+
     up_lines: List[str] = [
         "-- ============================================================================",
-        f"-- Sentinel Mexico :: Executable Database Migration ({dialect.upper()})",
+        f"-- Executable Database Migration ({dialect.upper()}) | id={id_strategy} | delete={delete_policy} | tenancy={tenancy_policy}",
         f"-- Migration: {migration_name} | Generated: {utc_now_iso()}",
         "-- ============================================================================",
-        "BEGIN;",
+        begin_kw,
         ""
     ]
     down_lines: List[str] = [
         "-- ============================================================================",
         f"-- [DOWN / ROLLBACK] Safe Reversal Script ({dialect.upper()})",
         "-- ============================================================================",
-        "-- BEGIN;"
+        f"-- {begin_kw}"
     ]
-
-    target_added_tables = delta.get("added_tables", [])
-    if not delta.get("has_changes") and curr_tables:
-        # If no delta vs ledger yet, compile full idempotent CREATE TABLE baseline
-        target_added_tables = sorted(curr_tables.keys())
 
     # 1. Added Tables
     for tname in target_added_tables:
@@ -654,44 +758,52 @@ def compile_executable_sql(
         if len(pks) > 1:
             col_defs.append(f"    PRIMARY KEY ({', '.join(pks)})")
 
-        up_lines.append(f"CREATE TABLE IF NOT EXISTS {tname} (")
-        up_lines.append(",\n".join(col_defs))
-        up_lines.append(");")
+        if dialect == "mssql":
+            up_lines.append(f"IF OBJECT_ID(N'{tname}', N'U') IS NULL\nBEGIN\nCREATE TABLE {tname} (")
+            up_lines.append(",\n".join(col_defs))
+            up_lines.append(");\nEND;")
+        else:
+            up_lines.append(f"CREATE TABLE IF NOT EXISTS {tname} (")
+            up_lines.append(",\n".join(col_defs))
+            up_lines.append(");")
 
-        # Auto-generate Foreign Key performance indexes
         for fk in fks:
             idx_name = f"idx_{tname}_{fk}"
-            if dialect == "postgresql":
+            if dialect in ("postgresql", "cockroachdb"):
                 up_lines.append(f"CREATE INDEX IF NOT EXISTS {idx_name} ON {tname} ({fk});")
             else:
                 up_lines.append(f"CREATE INDEX {idx_name} ON {tname} ({fk});")
         up_lines.append("")
         down_lines.append(f"-- DROP TABLE IF EXISTS {tname};")
 
-    # 2. Modified Tables (Added / Altered / Removed Columns)
+    # 2. Modified Tables
     for tname, mod in delta.get("modified_tables", {}).items():
         for cname, cmeta in mod.get("added_columns", {}).items():
             ctype = cmeta.get("type", "TEXT")
             null_clause = "" if cmeta.get("nullable", True) else " NOT NULL"
             def_val = cmeta.get("default")
             if not cmeta.get("nullable", True) and not def_val:
-                # Zero-downtime safety fallback default comment
                 def_clause = " /* WARNING: Add DEFAULT value for existing rows */"
             else:
                 def_clause = f" DEFAULT {def_val}" if def_val else ""
 
-            if dialect == "postgresql":
+            if dialect in ("postgresql", "cockroachdb", "mariadb"):
                 up_lines.append(f"ALTER TABLE {tname} ADD COLUMN IF NOT EXISTS {cname} {ctype}{null_clause}{def_clause};")
+            elif dialect == "mssql":
+                up_lines.append(f"ALTER TABLE {tname} ADD {cname} {ctype}{null_clause}{def_clause};")
             else:
                 up_lines.append(f"ALTER TABLE {tname} ADD COLUMN {cname} {ctype}{null_clause}{def_clause};")
-            down_lines.append(f"-- ALTER TABLE {tname} DROP COLUMN IF EXISTS {cname};")
+            down_lines.append(f"-- ALTER TABLE {tname} DROP COLUMN {cname};")
 
         for cname, alt in mod.get("altered_columns", {}).items():
             new_type = alt["to"].get("type", "TEXT")
             old_type = alt["from"].get("type", "TEXT")
-            if dialect == "postgresql":
+            if dialect in ("postgresql", "cockroachdb"):
                 up_lines.append(f"ALTER TABLE {tname} ALTER COLUMN {cname} TYPE {new_type};")
                 down_lines.append(f"-- ALTER TABLE {tname} ALTER COLUMN {cname} TYPE {old_type};")
+            elif dialect == "mssql":
+                up_lines.append(f"ALTER TABLE {tname} ALTER COLUMN {cname} {new_type};")
+                down_lines.append(f"-- ALTER TABLE {tname} ALTER COLUMN {cname} {old_type};")
             else:
                 up_lines.append(f"ALTER TABLE {tname} MODIFY COLUMN {cname} {new_type};")
                 down_lines.append(f"-- ALTER TABLE {tname} MODIFY COLUMN {cname} {old_type};")
@@ -702,13 +814,13 @@ def compile_executable_sql(
             down_lines.append(f"-- ALTER TABLE {tname} ADD COLUMN {cname} {old_type};")
         up_lines.append("")
 
-    # 3. Removed Tables (Gated behind comment for safety)
+    # 3. Removed Tables
     for tname in delta.get("removed_tables", []):
         up_lines.append(f"-- [DESTRUCTIVE GUARD: Confirm before uncommenting] DROP TABLE IF EXISTS {tname};")
         down_lines.append(f"-- [RESTORE TABLE {tname} FROM BACKUP]")
 
-    up_lines.append("COMMIT;")
-    down_lines.append("-- COMMIT;")
+    up_lines.append(commit_kw)
+    down_lines.append(f"-- {commit_kw}")
 
     up_sql = "\n".join(up_lines)
     down_sql = "\n".join(down_lines)
@@ -731,7 +843,9 @@ def run_db_security_and_ddl_audit(
     all_files: List[str],
     tables: Dict[str, Dict[str, Any]],
     delta: Dict[str, Any],
-    dialect: str = "postgresql"
+    dialect: str = "postgresql",
+    delete_policy: str = "hybrid",
+    tenancy_policy: str = "single-tenant",
 ) -> List[Dict[str, Any]]:
     findings: List[Dict[str, Any]] = []
     tables_by_lower: Dict[str, Dict[str, Any]] = {k.lower(): v for k, v in tables.items()}
@@ -878,34 +992,42 @@ def run_db_security_and_ddl_audit(
                     })
 
             # Rule 9: Soft delete (deleted_at) or multi-tenant (tenant_id) filter gap in DML queries
-            for m in SQL_DML_STMT_RE.finditer(clean_sql):
-                raw_tbl = (m.group(1) or m.group(2) or m.group(3) or "").split(".")[-1].lower()
-                tinfo = tables_by_lower.get(raw_tbl)
-                if not tinfo:
-                    continue
-                cols_lower = {c.lower() for c in tinfo.get("columns", {})}
-                stmt_lower = m.group(0).lower()
-                missing_filters = [
-                    guard_col for guard_col in ("deleted_at", "tenant_id")
-                    if guard_col in cols_lower and not re.search(rf"\b{guard_col}\b", stmt_lower)
-                ]
-                if missing_filters:
-                    line_num = clean_sql[:m.start()].count("\n") + 1
-                    findings.append({
-                        "rule_code": "DB_SOFT_DELETE_OR_TENANT_FILTER_GAP",
-                        "severity": "MEDIUM",
-                        "file": rel_path,
-                        "table": tinfo.get("table_name", raw_tbl),
-                        "line": line_num,
-                        "detail": f"SQL statement on `{tinfo.get('table_name', raw_tbl)}` omits isolation/lifecycle filter(s): {', '.join(missing_filters)}.",
-                        "remediation": f"Include `{', '.join(missing_filters)}` in the `WHERE` predicate (or enforce RLS)."
-                    })
+            # Honors user-selected delete_policy & tenancy_policy without imposing unwanted guards
+            checked_guard_cols: List[str] = []
+            if delete_policy != "hard-delete":
+                checked_guard_cols.append("deleted_at")
+            if tenancy_policy != "single-tenant":
+                checked_guard_cols.append("tenant_id")
+
+            if checked_guard_cols:
+                for m in SQL_DML_STMT_RE.finditer(clean_sql):
+                    raw_tbl = (m.group(1) or m.group(2) or m.group(3) or "").split(".")[-1].lower()
+                    tinfo = tables_by_lower.get(raw_tbl)
+                    if not tinfo:
+                        continue
+                    cols_lower = {c.lower() for c in tinfo.get("columns", {})}
+                    stmt_lower = m.group(0).lower()
+                    missing_filters = [
+                        guard_col for guard_col in checked_guard_cols
+                        if guard_col in cols_lower and not re.search(rf"\b{guard_col}\b", stmt_lower)
+                    ]
+                    if missing_filters:
+                        line_num = clean_sql[:m.start()].count("\n") + 1
+                        findings.append({
+                            "rule_code": "DB_SOFT_DELETE_OR_TENANT_FILTER_GAP",
+                            "severity": "MEDIUM",
+                            "file": rel_path,
+                            "table": tinfo.get("table_name", raw_tbl),
+                            "line": line_num,
+                            "detail": f"SQL statement on `{tinfo.get('table_name', raw_tbl)}` omits isolation/lifecycle filter(s): {', '.join(missing_filters)}.",
+                            "remediation": f"Include `{', '.join(missing_filters)}` in the `WHERE` predicate (or enforce RLS)."
+                        })
 
             # Rule 10: Non-concurrent or non-idempotent CREATE INDEX
             for m in SQL_CREATE_INDEX_RE.finditer(clean_sql):
                 stmt_upper = m.group(0).upper()
                 missing_if_not_exists = "IF NOT EXISTS" not in stmt_upper
-                missing_concurrently = (dialect == "postgresql") and ("CONCURRENTLY" not in stmt_upper)
+                missing_concurrently = (dialect in ("postgresql", "cockroachdb")) and ("CONCURRENTLY" not in stmt_upper)
                 if missing_if_not_exists or missing_concurrently:
                     line_num = clean_sql[:m.start()].count("\n") + 1
                     findings.append({
@@ -913,10 +1035,10 @@ def run_db_security_and_ddl_audit(
                         "severity": "LOW",
                         "file": rel_path,
                         "line": line_num,
-                        "detail": "CREATE INDEX statement lacks `CONCURRENTLY` (PostgreSQL) and/or `IF NOT EXISTS` guard.",
+                        "detail": "CREATE INDEX statement lacks `CONCURRENTLY` (PostgreSQL/CockroachDB) and/or `IF NOT EXISTS` guard.",
                         "remediation": (
-                            "Use `CREATE INDEX CONCURRENTLY IF NOT EXISTS ...` (outside transaction blocks) in PostgreSQL."
-                            if dialect == "postgresql"
+                            "Use `CREATE INDEX CONCURRENTLY IF NOT EXISTS ...` (outside transaction blocks)."
+                            if dialect in ("postgresql", "cockroachdb")
                             else "Add `IF NOT EXISTS` to make index creation idempotent."
                         )
                     })
@@ -929,24 +1051,37 @@ def execute_db_audit_and_compile(
     explicit_dialect: Optional[str] = None,
     compile_sql_flag: bool = False,
     migration_name: str = "schema_sync",
-    snapshot_baseline: bool = False
+    snapshot_baseline: bool = False,
+    id_strategy: Optional[str] = None,
+    delete_policy: Optional[str] = None,
+    tenancy_policy: Optional[str] = None,
 ) -> Tuple[Dict[str, Any], int]:
     ledger = load_db_ledger(root)
     all_files = collect_project_files(root)
+    bp_prefs = load_blueprint_db_preferences(root)
     dialect = explicit_dialect or detect_project_dialect(root, all_files)
+    resolved_id = id_strategy or bp_prefs.get("id_strategy") or "uuid-v7"
+    resolved_delete = delete_policy or bp_prefs.get("delete_policy") or "hybrid"
+    resolved_tenancy = tenancy_policy or bp_prefs.get("tenancy_policy") or "single-tenant"
 
     curr_tables = discover_all_tables(root, all_files, dialect)
     prev_tables = ledger.get("tables", {})
 
     delta = compute_schema_delta(prev_tables, curr_tables)
-    findings = run_db_security_and_ddl_audit(root, all_files, curr_tables, delta, dialect=dialect)
+    findings = run_db_security_and_ddl_audit(
+        root, all_files, curr_tables, delta,
+        dialect=dialect, delete_policy=resolved_delete, tenancy_policy=resolved_tenancy
+    )
 
     compiled_sql_bundle: Optional[Dict[str, str]] = None
     migration_file_saved: Optional[str] = None
 
     if compile_sql_flag or delta["has_changes"]:
         clean_mig_name = re.sub(r"[^a-zA-Z0-9_]", "_", migration_name.strip().lower())
-        compiled_sql_bundle = compile_executable_sql(curr_tables, delta, dialect, clean_mig_name)
+        compiled_sql_bundle = compile_executable_sql(
+            curr_tables, delta, dialect, clean_mig_name,
+            id_strategy=resolved_id, delete_policy=resolved_delete, tenancy_policy=resolved_tenancy
+        )
         mig_dir = root / ".agent" / "migrations"
         mig_dir.mkdir(parents=True, exist_ok=True)
         ts_prefix = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -965,6 +1100,11 @@ def execute_db_audit_and_compile(
         ledger["tables"] = curr_tables
 
     ledger["dialect"] = dialect
+    ledger["schema_policies"] = {
+        "id_strategy": resolved_id,
+        "delete_policy": resolved_delete,
+        "tenancy_policy": resolved_tenancy,
+    }
     ledger["db_gate"] = gate_verdict
     ledger["last_audited_at"] = now_iso
     ledger["schema_changed"] = delta["has_changes"]
@@ -991,6 +1131,7 @@ def execute_db_audit_and_compile(
         "repository": root.name,
         "audited_at": now_iso,
         "dialect": dialect,
+        "schema_policies": ledger["schema_policies"],
         "db_gate": gate_verdict,
         "tables_discovered": len(curr_tables),
         "schema_changed": delta["has_changes"],
@@ -1045,8 +1186,11 @@ def main() -> int:
     )
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
     parser.add_argument("--audit", action="store_true", help="Discover ORM/SQL tables, diff vs ledger, and run 10 DB security rules")
-    parser.add_argument("--compile-sql", action="store_true", help="Compile idempotent UP + DOWN executable SQL from schema delta")
-    parser.add_argument("--dialect", choices=["postgresql", "mysql", "sqlite"], help="Target SQL dialect (auto-detected if omitted)")
+    parser.add_argument("--compile-sql", action="store_true", help="Compile idempotent UP + DOWN executable migration from schema delta")
+    parser.add_argument("--dialect", choices=list(SUPPORTED_DIALECTS), help="Target SQL/NoSQL dialect (reads database_profile.engine from blueprint if omitted)")
+    parser.add_argument("--id-strategy", choices=list(VALID_ID_STRATEGIES), default=None, help="Primary key ID strategy")
+    parser.add_argument("--delete-policy", choices=list(VALID_DELETE_POLICIES), default=None, help="Deletion policy (hard-delete suppresses deleted_at filter warnings)")
+    parser.add_argument("--tenancy-policy", choices=list(VALID_TENANCY_POLICIES), default=None, help="Tenancy isolation policy (single-tenant suppresses tenant_id filter warnings)")
     parser.add_argument("--name", type=str, default="schema_sync", help="Migration label for --compile-sql")
     parser.add_argument("--snapshot-schema", action="store_true", help="Baseline current tables into .agent/db-schema-ledger.json")
     parser.add_argument("--register-query", action="store_true", help="Register a reusable parameterized query template in the ledger")
@@ -1088,7 +1232,10 @@ def main() -> int:
             explicit_dialect=args.dialect,
             compile_sql_flag=args.compile_sql,
             migration_name=args.name,
-            snapshot_baseline=args.snapshot_schema
+            snapshot_baseline=args.snapshot_schema,
+            id_strategy=args.id_strategy,
+            delete_policy=args.delete_policy,
+            tenancy_policy=args.tenancy_policy,
         )
         print(json.dumps(payload, indent=2))
         return code

@@ -31,3 +31,11 @@
 When fixing `PERF-*` or `CLIENT-SIDE-AND-DOM` findings:
 - **Never strip visual craftsmanship:** Do not delete CSS animations, OKLCH color tokens, backdrop filters, or responsive layout containers created under `artisan-web-design` or `theme-style-governor`.
 - **Hardware-Accelerated Substitutions:** If an animation or layout causes CPU thrashing, migrate layout-triggering properties (`top`, `left`, `width`, `height`) to compositor properties (`transform: translate3d()`, `opacity`) and add `will-change` or `contain: content`.
+
+---
+
+## 4. Polyglot Coverage & Context-Aware Runtime Profiles (`v1.1.0`)
+
+`sec_perf_engine.py` scans 28 polyglot extensions (`.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.go`, `.rs`, `.php`, `.sh`, `.sql`, `.html`, `.vue`, `.svelte`, `.cs`, `.java`, `.kt`, `.kts`, `.swift`, `.dart`, `.rb`, `.ex`, `.exs`, `.c`, `.cpp`, `.h`, `.hpp`, `.zig`).
+
+When `--runtime-context` is `cli` or `library` (or inferred in `auto` mode from `.agent/project-blueprint.json` or `CLI_OR_ARGV_INPUT` without `HTTP_ENDPOINT`), top-level `SYNC_IO_IN_RUNTIME` calls outside explicit loops and `async` blocks are suppressed automatically while keeping full checks inside loops and async handlers.

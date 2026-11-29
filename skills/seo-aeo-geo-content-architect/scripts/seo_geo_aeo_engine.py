@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Sentinel Mexico · Deterministic SEO, AEO & GEO Engine
+Sentinel Mexico · Deterministic SEO, AEO & GEO Engine (v1.1.0)
 Commands:
-  --lint --file <path>
+  --lint --file <path> [--visibility-policy ...] [--tone-profile ...]
   --validate-schema --file <path>
-  --governance --domain <url> --title "<brand>" [--output-dir <path>]
+  --governance --domain <url> --title "<brand>" [--visibility-policy ...] [--output-dir <path>]
 Zero external dependencies (Python 3 standard library only).
 """
 
@@ -29,6 +29,39 @@ REQUIRED_BOTS = (
     "Google-Extended",
     "Bingbot",
 )
+
+TRADITIONAL_SEARCH_BOTS = ("Googlebot", "Bingbot")
+DEFAULT_AI_TRAINING_BOTS = ("GPTBot", "ClaudeBot", "CCBot", "Google-Extended", "Bytespider")
+VALID_VISIBILITY_POLICIES = ("public-growth", "selective-ai", "private-noindex")
+VALID_TONE_PROFILES = (
+    "brand-custom", "conversational", "storytelling", "editorial", "academic", "geo-strict"
+)
+RELAXED_TONE_PROFILES = {"brand-custom", "conversational", "storytelling"}
+
+
+def load_blueprint_seo_prefs(start_dir: Path) -> dict[str, str]:
+    """Reads optional visibility_policy & tone_profile from .agent/project-blueprint.json."""
+    cur = start_dir if start_dir.is_dir() else start_dir.parent
+    prefs: dict[str, str] = {}
+    for _ in range(6):
+        bp_path = cur / ".agent" / "project-blueprint.json"
+        if bp_path.is_file():
+            try:
+                bp = json.loads(bp_path.read_text(encoding="utf-8", errors="ignore"))
+                sp = bp.get("seo_profile", {}) if isinstance(bp.get("seo_profile"), dict) else {}
+                vis = str(sp.get("visibility_policy") or bp.get("visibility_policy") or "").strip().lower()
+                tone = str(sp.get("tone_profile") or bp.get("tone_profile") or "").strip().lower()
+                if vis in VALID_VISIBILITY_POLICIES:
+                    prefs["visibility_policy"] = vis
+                if tone in VALID_TONE_PROFILES:
+                    prefs["tone_profile"] = tone
+            except Exception:
+                pass
+            break
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return prefs
 
 POWER_WORDS = {
     "guía", "guia", "manual", "completo", "completa", "definitiva", "definitivo",
@@ -308,12 +341,48 @@ def cmd_lint(args: argparse.Namespace) -> None:
         return
 
     raw = fpath.read_text(encoding="utf-8", errors="ignore")
+    bp_root = Path(args.root).resolve() if getattr(args, "root", None) else fpath.parent
+    bp_prefs = load_blueprint_seo_prefs(bp_root)
+    visibility_policy = getattr(args, "visibility_policy", None) or bp_prefs.get("visibility_policy") or "public-growth"
+    tone_profile = getattr(args, "tone_profile", None) or bp_prefs.get("tone_profile") or "geo-strict"
+
     is_html = fpath.suffix.lower() in {".html", ".htm"} or bool(re.search(r"<html\b|<h1\b", raw, re.IGNORECASE))
     prose = strip_non_prose_blocks(raw)
     meta = extract_metadata_fields(raw)
     sec = extract_sections(prose, is_html=is_html)
 
     violations: list[dict[str, Any]] = []
+
+    if visibility_policy == "private-noindex":
+        has_noindex = bool(
+            re.search(r'<meta[^>]+name=["\']robots["\'][^>]+content=["\'][^"\']*noindex', raw, re.IGNORECASE)
+            or re.search(r'<meta[^>]+content=["\'][^"\']*noindex[^"\']*["\'][^>]+name=["\']robots["\']', raw, re.IGNORECASE)
+            or re.search(r"X-Robots-Tag:\s*noindex", raw, re.IGNORECASE)
+        )
+        if not has_noindex:
+            add_violation(
+                violations,
+                "PRIVATE-NOINDEX-MISSING",
+                "En modo 'private-noindex' la página privada debe declarar `<meta name=\"robots\" content=\"noindex, nofollow\">` o `X-Robots-Tag: noindex`."
+            )
+        if sec["h1_count"] != 1:
+            add_violation(violations, "H1-SINGLE", "Debe existir exactamente un único H1 en el documento.", sec["h1_count"])
+        status = "PASS" if not violations else "FAIL"
+        emit_json(
+            {
+                "status": status,
+                "visibility_policy": visibility_policy,
+                "tone_profile": tone_profile,
+                "file": str(fpath),
+                "metrics": {"title_len": len(meta["title"]), "h1_count": sec["h1_count"], "noindex_detected": has_noindex},
+                "violations": violations,
+            },
+            pretty=args.pretty,
+            exit_code=0 if status == "PASS" else 1,
+        )
+        return
+
+    relaxed_tone = tone_profile in RELAXED_TONE_PROFILES
 
     # 1. META-TITLE-LEN
     title = meta["title"]
@@ -323,20 +392,21 @@ def cmd_lint(args: argparse.Namespace) -> None:
         has_power_or_num = bool(re.search(r"\d", title)) or any(pw in title.lower() for pw in POWER_WORDS)
         if len(title) >= 60:
             add_violation(violations, "META-TITLE-LEN", "Title Tag debe tener < 60 caracteres.", len(title))
-        if not has_power_or_num:
+        if not relaxed_tone and not has_power_or_num:
             add_violation(violations, "META-TITLE-LEN", "Title Tag debe incluir al menos un número o power word.", title)
 
     # 2. META-DESC-LEN
     desc = meta["description"]
     if not desc:
         add_violation(violations, "META-DESC-LEN", "Meta Description ausente.")
-    elif not (140 <= len(desc) <= 155):
+    elif not relaxed_tone and not (140 <= len(desc) <= 155):
         add_violation(violations, "META-DESC-LEN", "Meta Description debe tener entre 140 y 155 caracteres.", len(desc))
 
     # 3. SLUG-DEPTH
     slug = meta["slug"]
     if not slug:
-        add_violation(violations, "SLUG-DEPTH", "Slug / URL canónica ausente.")
+        if not relaxed_tone:
+            add_violation(violations, "SLUG-DEPTH", "Slug / URL canónica ausente.")
     else:
         clean_slug = slug.split("?")[0].split("#")[0]
         segments = [s for s in clean_slug.split("/") if s]
@@ -349,74 +419,77 @@ def cmd_lint(args: argparse.Namespace) -> None:
     if sec["h1_count"] != 1:
         add_violation(violations, "H1-SINGLE", "Debe existir exactamente un único H1 en todo el documento.", sec["h1_count"])
 
-    # 5. TLDR-COUNT
+    # 5. TLDR-COUNT (only enforced on strict/editorial/academic public profiles)
     tldr_words = sec["tldr_words"]
     tldr_sentences = [s for s in re.split(r"[.!?]+", sec["tldr_text"]) if s.strip()]
-    if tldr_words == 0:
-        add_violation(violations, "TLDR-COUNT", "Falta bloque TL;DR inmediatamente después del H1.")
-    elif not (60 <= tldr_words <= 90) and len(tldr_sentences) != 4:
-        add_violation(
-            violations,
-            "TLDR-COUNT",
-            "Bloque TL;DR debe tener entre 60 y 90 palabras (o estructura exacta de 4 oraciones).",
-            {"words": tldr_words, "sentences": len(tldr_sentences)},
-        )
+    if not relaxed_tone:
+        if tldr_words == 0:
+            add_violation(violations, "TLDR-COUNT", "Falta bloque TL;DR inmediatamente después del H1.")
+        elif not (60 <= tldr_words <= 90) and len(tldr_sentences) != 4:
+            add_violation(
+                violations,
+                "TLDR-COUNT",
+                "Bloque TL;DR debe tener entre 60 y 90 palabras (o estructura exacta de 4 oraciones).",
+                {"words": tldr_words, "sentences": len(tldr_sentences)},
+            )
 
     # 6. INTERROGATIVE-HEADERS y 7. ANSWER-FIRST-LEN
     content_h23 = [b for b in sec["h23_blocks"] if not b["structural"]]
-    if not content_h23:
-        add_violation(violations, "INTERROGATIVE-HEADERS", "No se detectaron encabezados H2/H3 de contenido.")
-    for b in content_h23:
-        if not b["interrogative"]:
-            add_violation(
-                violations,
-                "INTERROGATIVE-HEADERS",
-                "Encabezado H2/H3 de contenido debe formularse como pregunta en lenguaje natural.",
-                b["heading"],
-            )
-        else:
-            fp_words = b["first_paragraph_words"]
-            has_tech_vars = bool(re.search(r"(`[^`]+`|<code>|\b[A-Z_]{2,}\b|[a-z]+_[a-z]+)", b["first_paragraph"]))
-            max_allowed = 100 if has_tech_vars else 60
-            if fp_words < 40 or fp_words > max_allowed:
+    if not relaxed_tone:
+        if not content_h23:
+            add_violation(violations, "INTERROGATIVE-HEADERS", "No se detectaron encabezados H2/H3 de contenido.")
+        for b in content_h23:
+            if not b["interrogative"]:
                 add_violation(
                     violations,
-                    "ANSWER-FIRST-LEN",
-                    f"Primer párrafo bajo '{b['heading']}' debe tener 40–60 palabras (máx. 100 con variables técnicas).",
-                    fp_words,
+                    "INTERROGATIVE-HEADERS",
+                    "Encabezado H2/H3 de contenido debe formularse como pregunta en lenguaje natural.",
+                    b["heading"],
                 )
+            else:
+                fp_words = b["first_paragraph_words"]
+                has_tech_vars = bool(re.search(r"(`[^`]+`|<code>|\b[A-Z_]{2,}\b|[a-z]+_[a-z]+)", b["first_paragraph"]))
+                max_allowed = 100 if has_tech_vars else 60
+                if fp_words < 40 or fp_words > max_allowed:
+                    add_violation(
+                        violations,
+                        "ANSWER-FIRST-LEN",
+                        f"Primer párrafo bajo '{b['heading']}' debe tener 40–60 palabras (máx. 100 con variables técnicas).",
+                        fp_words,
+                    )
 
     # 8. CHUNK-AUTOCONTENTION (300-500 palabras por sección H2 de contenido)
     content_h2 = [c for c in sec["h2_chunks"] if not c["structural"]]
-    for c in content_h2:
-        if not (300 <= c["words"] <= 500):
-            add_violation(
-                violations,
-                "CHUNK-AUTOCONTENTION",
-                f"Sección H2 '{c['heading']}' debe tener entre 300 y 500 palabras para chunking RAG.",
-                c["words"],
-            )
+    if not relaxed_tone:
+        for c in content_h2:
+            if not (300 <= c["words"] <= 500):
+                add_violation(
+                    violations,
+                    "CHUNK-AUTOCONTENTION",
+                    f"Sección H2 '{c['heading']}' debe tener entre 300 y 500 palabras para chunking RAG.",
+                    c["words"],
+                )
 
     # 9. SYNTACTIC-FIREWALL
     norm_prose = normalize_text(prose)
     low_prose = norm_prose.lower()
-    for phrase in DILATORY_PHRASES:
-        if phrase in low_prose:
-            add_violation(violations, "SYNTACTIC-FIREWALL", f"Apertura dilatoria prohibida: '{phrase}'.")
+    if not relaxed_tone:
+        for phrase in DILATORY_PHRASES:
+            if phrase in low_prose:
+                add_violation(violations, "SYNTACTIC-FIREWALL", f"Apertura dilatoria prohibida: '{phrase}'.")
 
-    for b in content_h23:
-        fp_low = b["first_paragraph"].lower()
-        for promo in PROMO_OPENERS:
-            if fp_low.startswith(promo):
-                add_violation(violations, "SYNTACTIC-FIREWALL", f"Tono promocional prohibido iniciando respuesta AEO: '{promo}'.", b["heading"])
+        for b in content_h23:
+            fp_low = b["first_paragraph"].lower()
+            for promo in PROMO_OPENERS:
+                if fp_low.startswith(promo):
+                    add_violation(violations, "SYNTACTIC-FIREWALL", f"Tono promocional prohibido iniciando respuesta AEO: '{promo}'.", b["heading"])
 
-    # Pronombres ambiguos al inicio de párrafo
-    paragraphs = re.split(r"\n\s*\n|</p>", prose)
-    for para in paragraphs:
-        p_norm = normalize_text(para).lower()
-        for amb in AMBIGUOUS_OPENERS:
-            if p_norm.startswith(amb):
-                add_violation(violations, "SYNTACTIC-FIREWALL", f"Pronombre ambiguo iniciando párrafo RAG: '{amb}...'.", p_norm[:60])
+        paragraphs = re.split(r"\n\s*\n|</p>", prose)
+        for para in paragraphs:
+            p_norm = normalize_text(para).lower()
+            for amb in AMBIGUOUS_OPENERS:
+                if p_norm.startswith(amb):
+                    add_violation(violations, "SYNTACTIC-FIREWALL", f"Pronombre ambiguo iniciando párrafo RAG: '{amb}...'.", p_norm[:60])
 
     # 10. GEO-EMPIRICAL-DENSITY
     has_quant = bool(re.search(r"(\d+(?:[.,]\d+)?%|\bn\s*=\s*\d+|\b202[4-6]\b)", norm_prose))
@@ -424,22 +497,25 @@ def cmd_lint(args: argparse.Namespace) -> None:
     has_quote = bool(re.search(r"[\"«“][^\"»”]{15,}[\"»”]\s*(?:,|—|-|\()\s*[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", norm_prose))
     has_eeat_img = bool(re.search(r"\[Insertar captura[^\]]*alt=[\"'][^\"']+[\"'][^\]]*\]", raw, re.IGNORECASE))
 
-    missing_geo: list[str] = []
-    if not has_quant:
-        missing_geo.append("marcadores cuantitativos (%, año 2024-2026 o n=)")
-    if not has_attrib:
-        missing_geo.append("atribución explícita ('Según...' / 'De acuerdo con...')")
-    if not has_quote:
-        missing_geo.append("cita textual entrecomillada con autor y cargo")
-    if not has_eeat_img:
-        missing_geo.append("marcador visual E-E-A-T [Insertar captura... alt=\"...\"]")
-    if missing_geo:
-        add_violation(violations, "GEO-EMPIRICAL-DENSITY", "Faltan elementos de densidad empírica GEO/E-E-A-T.", missing_geo)
+    if not relaxed_tone:
+        missing_geo: list[str] = []
+        if not has_quant:
+            missing_geo.append("marcadores cuantitativos (%, año 2024-2026 o n=)")
+        if not has_attrib:
+            missing_geo.append("atribución explícita ('Según...' / 'De acuerdo con...')")
+        if not has_quote:
+            missing_geo.append("cita textual entrecomillada con autor y cargo")
+        if not has_eeat_img:
+            missing_geo.append("marcador visual E-E-A-T [Insertar captura... alt=\"...\"]")
+        if missing_geo:
+            add_violation(violations, "GEO-EMPIRICAL-DENSITY", "Faltan elementos de densidad empírica GEO/E-E-A-T.", missing_geo)
 
     status = "PASS" if not violations else "FAIL"
     emit_json(
         {
             "status": status,
+            "visibility_policy": visibility_policy,
+            "tone_profile": tone_profile,
             "file": str(fpath),
             "metrics": {
                 "title_len": len(title),
@@ -656,9 +732,92 @@ def cmd_validate_schema(args: argparse.Namespace) -> None:
 
 
 def cmd_governance(args: argparse.Namespace) -> None:
-    domain = clean_url(args.domain)
-    brand = args.title.strip()
+    bp_root = Path(args.root).resolve() if getattr(args, "root", None) else Path(".").resolve()
+    bp_prefs = load_blueprint_seo_prefs(bp_root)
+    visibility_policy = getattr(args, "visibility_policy", None) or bp_prefs.get("visibility_policy") or "public-growth"
 
+    domain = clean_url(args.domain or "https://app.local")
+    brand = (args.title or "Private Application").strip()
+    blocked_ai = [
+        b.strip() for b in re.split(r"[,;\s]+", getattr(args, "block_ai_bots", "") or "") if b.strip()
+    ] or list(DEFAULT_AI_TRAINING_BOTS)
+
+    if visibility_policy == "private-noindex":
+        robots_content = "User-agent: *\nDisallow: /\n"
+        llms_content = ""
+        robots_headers_hint = "X-Robots-Tag: noindex, nofollow"
+        audit: dict[str, Any] = {"mode": "private_noindex_audit", "violations": []}
+        status_out = "PASS"
+        exit_code = 0
+
+        if args.output_dir:
+            out_dir = Path(args.output_dir).resolve()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            robots_path = out_dir / "robots.txt"
+            llms_path = out_dir / "llms.txt"
+            if robots_path.is_file():
+                existing = robots_path.read_text(encoding="utf-8", errors="ignore")
+                if not re.search(r"Disallow:\s*/", existing, re.IGNORECASE):
+                    audit["violations"].append("robots.txt existente no incluye 'Disallow: /' para proteger rutas privadas.")
+            else:
+                robots_path.write_text(robots_content, encoding="utf-8")
+                audit["robots_written"] = str(robots_path)
+
+            if llms_path.exists():
+                audit["violations"].append("Existe un /llms.txt público en modo 'private-noindex'; elimínalo para no exponer rutas privadas.")
+
+            if audit["violations"]:
+                status_out = "FAIL"
+                exit_code = 1
+
+        emit_json(
+            {
+                "status": status_out,
+                "visibility_policy": visibility_policy,
+                "domain": domain,
+                "brand": brand,
+                "required_header": robots_headers_hint,
+                "public_llms_txt_allowed": False,
+                "robots_txt": robots_content,
+                "audit": audit,
+            },
+            pretty=args.pretty,
+            exit_code=exit_code,
+        )
+        return
+
+    if visibility_policy == "selective-ai":
+        robots_lines = []
+        for bot in TRADITIONAL_SEARCH_BOTS:
+            robots_lines.extend([f"User-agent: {bot}", "Allow: /", ""])
+        for bot in blocked_ai:
+            robots_lines.extend([f"User-agent: {bot}", "Disallow: /", ""])
+        robots_lines.append(f"Sitemap: {domain}/sitemap.xml")
+        robots_content = "\n".join(robots_lines) + "\n"
+        llms_content = ""
+        audit = {"mode": "selective_ai"}
+        if args.output_dir:
+            out_dir = Path(args.output_dir).resolve()
+            out_dir.mkdir(parents=True, exist_ok=True)
+            robots_path = out_dir / "robots.txt"
+            robots_path.write_text(robots_content, encoding="utf-8")
+            audit["robots_written"] = str(robots_path)
+        emit_json(
+            {
+                "status": "OK",
+                "visibility_policy": visibility_policy,
+                "domain": domain,
+                "brand": brand,
+                "allowed_bots": list(TRADITIONAL_SEARCH_BOTS),
+                "blocked_ai_bots": blocked_ai,
+                "robots_txt": robots_content,
+                "audit": audit,
+            },
+            pretty=args.pretty,
+        )
+        return
+
+    # public-growth (default)
     robots_lines = []
     for bot in REQUIRED_BOTS:
         robots_lines.append(f"User-agent: {bot}")
@@ -680,7 +839,7 @@ def cmd_governance(args: argparse.Namespace) -> None:
 - [Equipo y Especialistas]({domain}/equipo): Biografías, credenciales verificables y perfiles oficiales.
 """
 
-    audit: dict[str, Any] = {"mode": "preview"}
+    audit = {"mode": "preview"}
     if args.output_dir:
         out_dir = Path(args.output_dir).resolve()
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -711,6 +870,7 @@ def cmd_governance(args: argparse.Namespace) -> None:
     emit_json(
         {
             "status": "OK",
+            "visibility_policy": visibility_policy,
             "domain": domain,
             "brand": brand,
             "allowed_bots": list(REQUIRED_BOTS),
@@ -723,14 +883,18 @@ def cmd_governance(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="SEO/AEO/GEO Content Architect Engine · Sentinel Mexico")
+    parser = argparse.ArgumentParser(description="SEO/AEO/GEO Content Architect Engine v1.1.0 · Sentinel Mexico")
     parser.add_argument("--pretty", action="store_true", help="Imprime JSON indentado.")
+    parser.add_argument("--root", default=".", help="Raíz del proyecto para leer .agent/project-blueprint.json.")
 
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--lint", action="store_true", help="Audita documento Markdown/HTML contra compuertas SEO/AEO/GEO.")
     mode.add_argument("--validate-schema", action="store_true", help="Valida grafo JSON-LD y paridad FAQ.")
-    mode.add_argument("--governance", action="store_true", help="Audita/genera bloques robots.txt y /llms.txt.")
+    mode.add_argument("--governance", action="store_true", help="Audita/genera bloques robots.txt y /llms.txt según --visibility-policy.")
 
+    parser.add_argument("--visibility-policy", choices=list(VALID_VISIBILITY_POLICIES), default=None, help="Política de visibilidad: public-growth | selective-ai | private-noindex.")
+    parser.add_argument("--tone-profile", choices=list(VALID_TONE_PROFILES), default=None, help="Perfil de voz: brand-custom | conversational | storytelling | editorial | academic | geo-strict.")
+    parser.add_argument("--block-ai-bots", default="", help="Lista separada por comas de bots IA a bloquear en modo selective-ai.")
     parser.add_argument("--file", help="Ruta al documento o JSON-LD.")
     parser.add_argument("--domain", help="Dominio base para --governance (ej. https://ejemplo.com).")
     parser.add_argument("--title", help="Nombre de marca/entidad para --governance.")
@@ -751,8 +915,10 @@ def main() -> None:
             parser.error("--validate-schema requiere --file")
         cmd_validate_schema(args)
     elif args.governance:
-        if not args.domain or not args.title:
-            parser.error("--governance requiere --domain y --title")
+        bp_prefs = load_blueprint_seo_prefs(Path(args.root).resolve())
+        vis = args.visibility_policy or bp_prefs.get("visibility_policy") or "public-growth"
+        if vis != "private-noindex" and (not args.domain or not args.title):
+            parser.error("--governance requiere --domain y --title (salvo --visibility-policy private-noindex)")
         cmd_governance(args)
 
 

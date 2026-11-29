@@ -1,11 +1,11 @@
 ---
 name: cluster-sync-governor
-description: "Cluster catalog reconciliation and trigger-collision auditor (v1.0.0). Audits and auto-fixes version parity across skills/*/SKILL.md, scripts/check_update.py, and catalog.json (--reconcile-catalog --auto-fix), and checks pairwise Jaccard semantic similarity across all skill descriptions (--audit-triggers) to prevent routing ambiguities."
+description: "Cluster catalog reconciliation, bilingual documentation parity auditor (--verify-bilingual-docs), and trigger-collision checker (v1.1.0). Audits and fixes version parity across skills/*/SKILL.md, check_update.py, catalog.json, and EN/ES READMEs (--reconcile-catalog --auto-fix), and checks pairwise Jaccard similarity across all skill descriptions (--audit-triggers)."
 license: MIT
 compatibility: Universal (Python 3.10+, Git CLI — Claude Code, Antigravity, Cursor, Codex, Gemini CLI, Windsurf)
 metadata:
   author: "Sentinel Mexico"
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/cluster-sync-governor"
   category: gobernanza
@@ -45,7 +45,17 @@ python3 skills/cluster-sync-governor/scripts/cluster_sync_engine.py --root . --r
 
 ---
 
-## Stage 2: Semantic Trigger Collision Audit (`--audit-triggers`)
+## Stage 2: Bilingual Documentation Parity Audit (`--verify-bilingual-docs`)
+
+Verify EN/ES parity, table version rows, per-skill badges, language switchers, and localized cross-links across root (`README.md` / `README.es.md`), index (`skills/README.md` / `skills/README.es.md`), and every `skills/*/README(.es)?.md`:
+
+```bash
+python3 skills/cluster-sync-governor/scripts/cluster_sync_engine.py --root . --verify-bilingual-docs
+```
+
+---
+
+## Stage 3: Semantic Trigger Collision Audit (`--audit-triggers`)
 
 Ensure no two skills in `skills/*/SKILL.md` share overly overlapping activation phrasing in frontmatter `description`:
 
@@ -59,7 +69,7 @@ python3 skills/cluster-sync-governor/scripts/cluster_sync_engine.py --root . --a
 
 ---
 
-## Stage 3: Cluster Inventory Status (`--status`)
+## Stage 4: Cluster Inventory Status (`--status`)
 
 ```bash
 python3 skills/cluster-sync-governor/scripts/cluster_sync_engine.py --root . --status

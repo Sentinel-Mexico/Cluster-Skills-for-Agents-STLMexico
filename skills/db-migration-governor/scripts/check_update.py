@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 SKILL_NAME = "db-migration-governor"
-LOCAL_VERSION = "1.0.0"
+LOCAL_VERSION = "1.1.0"
 REMOTE_CATALOG_URL = (
     "https://raw.githubusercontent.com/Sentinel-Mexico/"
     "Cluster-Skills-for-Agents-STLMexico/main/catalog.json"

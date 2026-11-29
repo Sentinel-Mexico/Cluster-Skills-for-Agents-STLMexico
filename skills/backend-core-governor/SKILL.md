@@ -1,11 +1,11 @@
 ---
 name: backend-core-governor
-description: Deterministic backend core, data persistence, environment parity, and domain-service governor for vibecoding workflows. Audits 100% env-var parity against .env.example, blocks client-prefix secret leaks, eliminates leftover mock data in production services, validates DB schema/migration safety and transactions, and exports .agent/backend-ledger.json for downstream API, MCP, and CLI builders.
+description: Deterministic polyglot backend core governor (16+ languages including C#/.NET, Java/Kotlin, Dart/Flutter, Swift, Elixir, Python, TS/JS, Go, Rust, PHP, C/C++, Zig) with selectable --arch-style (hexagonal, clean, mvc, modular-monolith, microservices, serverless, minimal-script, custom) reading .agent/project-blueprint.json, 100% .env.example parity, anti-mock purge, and .agent/backend-ledger.json handshake.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/backend-core-governor"
   category: arquitectura
@@ -44,8 +44,12 @@ python3 skills/backend-core-governor/scripts/check_update.py --soft
 Run the deterministic Python engine to inventory environment variables, data models, and domain services while scanning for backend drift:
 
 ```bash
-# Full backend audit (env parity + anti-mock scan + DB/schema safety + service resilience)
+# Full backend audit (env parity + anti-mock scan + DB/schema safety + selectable --arch-style discovery)
 python3 skills/backend-core-governor/scripts/backend_engine.py --root . --audit
+
+# Explicit architecture style (or read `backend_architecture_style` from .agent/project-blueprint.json)
+python3 skills/backend-core-governor/scripts/backend_engine.py --root . --audit \
+  --arch-style <hexagonal|clean|mvc|modular-monolith|microservices|serverless|minimal-script|custom>
 
 # Delta mode (focuses findings on git-modified files while keeping global env parity)
 python3 skills/backend-core-governor/scripts/backend_engine.py --root . --audit --mode delta
@@ -53,7 +57,7 @@ python3 skills/backend-core-governor/scripts/backend_engine.py --root . --audit 
 
 ### What `backend_engine.py --audit` Verifies:
 1. **`ENV_PARITY` (`--audit-env`):**
-   - Extracts all environment variable reads across Python, TypeScript/JavaScript, Go, Rust, PHP, and Shell files.
+   - Extracts environment variable reads across **16+ languages** (`.py`, `.ts`/`.js`, `.go`, `.rs`, `.cs`, `.java`, `.kt`, `.swift`, `.dart`, `.ex`/`.exs`, `.php`, `.rb`, `.c`/`.cpp`/`.zig`, `.sh`, `.sql`, `.prisma`).
    - Compares referenced keys against `.env.example` (and `.env` if present).
    - Flags `MISSING_IN_ENV_EXAMPLE` (used in code, absent in `.env.example`) and `CLIENT_BUNDLE_SECRET_LEAK` (sensitive key attached to a client-exposed prefix).
 2. **`ANTI_MOCK_HYGIENE` (`--audit-mocks`):**

@@ -28,8 +28,15 @@ EXCLUDED_DIRS: Set[str] = {
 
 CODE_EXTENSIONS: Set[str] = {
     ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
-    ".go", ".rs", ".php", ".rb", ".sh", ".sql", ".prisma"
+    ".go", ".rs", ".php", ".rb", ".sh", ".sql", ".prisma",
+    ".cs", ".java", ".kt", ".swift", ".dart", ".ex", ".exs",
+    ".c", ".cpp", ".h", ".hpp", ".zig",
 }
+
+VALID_ARCH_STYLES: Tuple[str, ...] = (
+    "hexagonal", "clean", "mvc", "modular-monolith",
+    "microservices", "serverless", "minimal-script", "custom"
+)
 
 TEST_PATH_MARKERS: Tuple[str, ...] = (
     "/test/", "/tests/", "/__tests__/", "/mocks/", "/fixtures/",
@@ -55,7 +62,7 @@ SENSITIVE_SECRET_KEYWORDS: Tuple[str, ...] = (
     "STRIPE_SK", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"
 )
 
-# Regex extractors for environment variable lookups across languages
+# Regex extractors for environment variable lookups across 16+ languages
 ENV_USAGE_PATTERNS: List[re.Pattern] = [
     # JS/TS: process.env.VAR_NAME or process.env["VAR_NAME"] or import.meta.env.VAR_NAME
     re.compile(r"\b(?:process\.env|import\.meta\.env|Deno\.env\.get)\s*(?:\.\s*([A-Z][A-Z0-9_]{1,63})\b|\[\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"]\s*\]|\(\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"]\s*\))"),
@@ -63,6 +70,17 @@ ENV_USAGE_PATTERNS: List[re.Pattern] = [
     re.compile(r"\bos\.(?:environ(?:\.get)?|getenv)\s*(?:\[\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"]\s*\]|\(\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"])"),
     # Go / Rust / PHP: os.Getenv("VAR"), std::env::var("VAR"), getenv("VAR"), env("VAR")
     re.compile(r"\b(?:os\.Getenv|env::var|getenv|env)\s*\(\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"]\s*\)"),
+    # C# / .NET: Environment.GetEnvironmentVariable("VAR")
+    re.compile(r"\bEnvironment\.GetEnvironmentVariable\s*\(\s*\"([A-Z][A-Z0-9_]{1,63})\""),
+    # Java / Kotlin: System.getenv("VAR"), dotenv.get("VAR")
+    re.compile(r"\b(?:System\.getenv|dotenv\.get)\s*\(\s*\"([A-Z][A-Z0-9_]{1,63})\""),
+    # Dart / Flutter: Platform.environment['VAR'], String.fromEnvironment('VAR')
+    re.compile(r"\b(?:Platform\.environment\s*\[\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"]\s*\]|String\.fromEnvironment\s*\(\s*['\"]([A-Z][A-Z0-9_]{1,63})['\"])"),
+    # Swift: ProcessInfo.processInfo.environment["VAR"]
+    re.compile(r"\bProcessInfo\.processInfo\.environment\s*\[\s*\"([A-Z][A-Z0-9_]{1,63})\"\s*\]"),
+    # Elixir: System.get_env("VAR"), System.fetch_env!("VAR"), Application.fetch_env!(:app, :var)
+    re.compile(r"\bSystem\.(?:get_env|fetch_env!?)\s*\(\s*\"([A-Z][A-Z0-9_]{1,63})\""),
+    re.compile(r"\bApplication\.fetch_env!\s*\(\s*:[a-zA-Z0-9_]+\s*,\s*:([A-Za-z][A-Za-z0-9_]{1,63})\s*\)"),
 ]
 
 ENV_FILE_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Z][A-Z0-9_]{1,63})\s*=\s*(.*)$")
@@ -227,7 +245,8 @@ def audit_environment_contracts(root: Path, all_files: List[str]) -> Tuple[Dict[
 
         for pattern in ENV_USAGE_PATTERNS:
             for match in pattern.finditer(content):
-                var_name = next((g for g in match.groups() if g), None)
+                raw_var = next((g for g in match.groups() if g), None)
+                var_name = raw_var.upper() if raw_var and raw_var.islower() else raw_var
                 if not var_name or var_name in SYSTEM_ENV_ALLOWLIST:
                     continue
                 referenced_vars.setdefault(var_name, [])
@@ -447,13 +466,42 @@ def analyze_python_backend_ast(content: str, rel_path: str) -> Tuple[List[Dict[s
     return findings, services
 
 
-def extract_ts_js_domain_services(content: str, rel_path: str) -> List[Dict[str, Any]]:
+def resolve_arch_style(root: Path, explicit_style: Optional[str] = None) -> str:
+    """Reads backend architecture style from --arch-style or .agent/project-blueprint.json."""
+    if explicit_style and explicit_style in VALID_ARCH_STYLES:
+        return explicit_style
+    bp_path = root / ".agent" / "project-blueprint.json"
+    if bp_path.is_file():
+        try:
+            bp = json.loads(bp_path.read_text(encoding="utf-8"))
+            cand = bp.get("backend_architecture_style") or bp.get("tech_stack", {}).get("backend_architecture_style")
+            if cand and str(cand).strip().lower() in VALID_ARCH_STYLES:
+                return str(cand).strip().lower()
+        except Exception:
+            pass
+    return "hexagonal"
+
+
+def _matches_arch_module_path(rel_path: str, arch_style: str) -> bool:
+    low = rel_path.lower()
+    base_markers = ("service", "repository", "usecase", "controller", "handler", "domain", "core")
+    if any(part in low for part in base_markers):
+        return True
+    if arch_style in ("serverless", "minimal-script"):
+        return (
+            any(part in low for part in ("api/", "functions/", "lambda/", "routes/", "scripts/", "cmd/"))
+            or Path(low).stem in ("main", "index", "app", "server", "handler")
+        )
+    if arch_style == "mvc":
+        return any(part in low for part in ("controllers/", "models/", "actions/"))
+    if arch_style in ("modular-monolith", "microservices", "clean", "custom"):
+        return any(part in low for part in ("modules/", "application/", "pkg/", "internal/"))
+    return False
+
+
+def extract_ts_js_domain_services(content: str, rel_path: str, arch_style: str = "hexagonal") -> List[Dict[str, Any]]:
     services: List[Dict[str, Any]] = []
-    is_service_module = any(
-        part in rel_path.lower()
-        for part in ("service", "repository", "usecase", "controller", "handler", "domain", "core")
-    )
-    if not is_service_module:
+    if not _matches_arch_module_path(rel_path, arch_style):
         return services
 
     export_fn_re = re.compile(
@@ -524,12 +572,43 @@ def discover_data_models(content: str, rel_path: str) -> List[Dict[str, Any]]:
     return models
 
 
+def extract_polyglot_domain_services(content: str, rel_path: str, arch_style: str = "hexagonal") -> List[Dict[str, Any]]:
+    """Extracts domain service/handler definitions across Go, Rust, C#, Java/Kotlin, Dart, Swift, and Elixir."""
+    if not _matches_arch_module_path(rel_path, arch_style):
+        return []
+    ext = Path(rel_path).suffix.lower()
+    services: List[Dict[str, Any]] = []
+    patterns_by_ext = {
+        ".go": re.compile(r"^\s*func\s+(?:\([^)]+\)\s+)?([A-Z][A-Za-z0-9_]*)\s*\(", re.MULTILINE),
+        ".rs": re.compile(r"^\s*pub\s+(?:async\s+)?fn\s+([a-zA-Z_][A-Za-z0-9_]*)\s*\(", re.MULTILINE),
+        ".cs": re.compile(r"\bpublic\s+(?:class|async\s+Task[^\s]*|static\s+[^\s]+)\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE),
+        ".java": re.compile(r"\bpublic\s+(?:class|[^\s]+\s+)([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(|extends|implements|\{)", re.MULTILINE),
+        ".kt": re.compile(r"^\s*(?:suspend\s+)?fun\s+([a-zA-Z_][A-Za-z0-9_]*)\s*\(", re.MULTILINE),
+        ".dart": re.compile(r"^\s*(?:Future<[^>]+>|class)\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE),
+        ".swift": re.compile(r"^\s*(?:public\s+)?(?:func|class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE),
+        ".ex": re.compile(r"^\s*(?:defmodule|def)\s+([A-Za-z_][A-Za-z0-9_.]*)", re.MULTILINE),
+        ".exs": re.compile(r"^\s*(?:defmodule|def)\s+([A-Za-z_][A-Za-z0-9_.]*)", re.MULTILINE),
+    }
+    rx = patterns_by_ext.get(ext)
+    if rx:
+        for m in rx.finditer(content):
+            services.append({
+                "name": m.group(1),
+                "kind": f"polyglot_{ext.lstrip('.')}_{arch_style}",
+                "file": rel_path,
+                "line": content[:m.start()].count("\n") + 1,
+            })
+    return services
+
+
 def run_backend_audit(
     root: Path,
     mode: str = "full",
-    only_section: Optional[str] = None
+    only_section: Optional[str] = None,
+    arch_style_override: Optional[str] = None,
 ) -> Tuple[Dict[str, Any], int]:
     all_files, focus_files = collect_repo_files(root, mode=mode)
+    arch_style = resolve_arch_style(root, arch_style_override)
     findings: List[Dict[str, Any]] = []
     data_models: List[Dict[str, Any]] = []
     domain_services: List[Dict[str, Any]] = []
@@ -549,8 +628,11 @@ def run_backend_audit(
 
         # Always inventory models & domain services for the handshake catalog
         data_models.extend(discover_data_models(content, rel_path))
-        if fpath.suffix.lower() in {".ts", ".js", ".mjs"} and not is_test_or_excluded_file(rel_path):
-            domain_services.extend(extract_ts_js_domain_services(content, rel_path))
+        ext_low = fpath.suffix.lower()
+        if ext_low in {".ts", ".js", ".mjs"} and not is_test_or_excluded_file(rel_path):
+            domain_services.extend(extract_ts_js_domain_services(content, rel_path, arch_style=arch_style))
+        elif ext_low in {".go", ".rs", ".cs", ".java", ".kt", ".dart", ".swift", ".ex", ".exs"} and not is_test_or_excluded_file(rel_path):
+            domain_services.extend(extract_polyglot_domain_services(content, rel_path, arch_style=arch_style))
 
         # Only emit file-level findings on focus_files and non-test files
         if rel_path not in focus_files or is_test_or_excluded_file(rel_path):
@@ -588,6 +670,14 @@ def run_backend_audit(
 
         if fpath.suffix.lower() == ".py":
             py_findings, py_services = analyze_python_backend_ast(content, rel_path)
+            if arch_style in ("serverless", "minimal-script") and not py_services and _matches_arch_module_path(rel_path, arch_style):
+                try:
+                    tree_s = ast.parse(content)
+                    for nd in tree_s.body:
+                        if isinstance(nd, (ast.FunctionDef, ast.AsyncFunctionDef)) and not nd.name.startswith("_"):
+                            py_services.append({"name": nd.name, "kind": f"handler_{arch_style}", "file": rel_path, "line": nd.lineno})
+                except Exception:
+                    pass
             domain_services.extend(py_services)
             if only_section in (None, "resilience"):
                 findings.extend(py_findings)
@@ -597,10 +687,11 @@ def run_backend_audit(
 
     now_iso = utc_now_iso()
     ledger_payload: Dict[str, Any] = {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "repository": root.name,
         "audited_at": now_iso,
         "mode": mode,
+        "architecture_style": arch_style,
         "backend_gate": gate_verdict,
         "metrics": {
             "total_files_indexed": len(all_files),
@@ -635,6 +726,7 @@ def main() -> int:
     parser.add_argument("--root", type=str, default=".", help="Project root directory")
     parser.add_argument("--audit", action="store_true", help="Run full backend audit and update .agent/backend-ledger.json")
     parser.add_argument("--mode", choices=["full", "delta"], default="full", help="Audit mode: full or delta")
+    parser.add_argument("--arch-style", choices=list(VALID_ARCH_STYLES), default=None, help="Backend architecture style (reads blueprint if omitted)")
     parser.add_argument("--audit-env", action="store_true", help="Run only environment variable parity and client leak checks")
     parser.add_argument("--audit-mocks", action="store_true", help="Run only production anti-mock and stub checks")
     parser.add_argument("--audit-data", action="store_true", help="Run only ORM model, migration DDL, and data safety checks")
@@ -674,7 +766,7 @@ def main() -> int:
         section = "data"
 
     if args.audit or section is not None:
-        payload, code = run_backend_audit(root=root, mode=args.mode, only_section=section)
+        payload, code = run_backend_audit(root=root, mode=args.mode, only_section=section, arch_style_override=args.arch_style)
         print(json.dumps(payload, indent=2))
         return code
 

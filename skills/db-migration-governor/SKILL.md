@@ -1,11 +1,11 @@
 ---
 name: db-migration-governor
-description: Deterministic database schema auditor, zero-downtime DDL safety firewall, and executable SQL migration compiler for vibecoding workflows. Detects ORM and schema diffs across Prisma, Drizzle, TypeORM, SQLAlchemy, Django, and raw SQL via .agent/db-schema-ledger.json, blocks destructive or lock-heavy DDL, enforces PII/tenant/parameterized-query security, and mandates delivering the complete executable UP and ROLLBACK SQL code directly in the final response.
+description: Deterministic database schema auditor (SQL & NoSQL dialects via --dialect), selectable id/delete/tenancy schema policies reading .agent/project-blueprint.json, zero-downtime DDL safety firewall, and executable migration compiler. Detects ORM and schema diffs via .agent/db-schema-ledger.json and mandates delivering complete executable UP and ROLLBACK scripts directly in the final response.
 license: MIT
 compatibility: Claude Code, Antigravity, Cursor, Codex, Gemini CLI, GitHub Copilot, Windsurf (Python 3.10+, Git CLI)
 metadata:
   author: Sentinel Mexico
-  version: "1.0.0"
+  version: "1.1.0"
   repository: "https://github.com/Sentinel-Mexico/Cluster-Skills-for-Agents-STLMexico"
   skill-origin: "skills/db-migration-governor"
   category: arquitectura
@@ -51,12 +51,19 @@ python3 skills/db-migration-governor/scripts/check_update.py --soft
 Before and after modifying any database model, ORM schema, or SQL file, run the deterministic database engine:
 
 ```bash
-# Auto-detect dialect (postgresql | mysql | sqlite), parse ORM/SQL models, diff against ledger, and run 10 security rules
+# Auto-detect dialect (or read database_profile.engine from .agent/project-blueprint.json)
 python3 skills/db-migration-governor/scripts/db_migration_engine.py --root . --audit
 
-# Specify target SQL dialect explicitly if needed
-python3 skills/db-migration-governor/scripts/db_migration_engine.py --root . --audit --dialect postgresql
+# Specify SQL/NoSQL engine and selectable schema policies explicitly
+python3 skills/db-migration-governor/scripts/db_migration_engine.py --root . --audit \
+  --dialect postgresql --id-strategy uuid-v7 --delete-policy hard-delete --tenancy-policy single-tenant
 ```
+
+- **Supported `--dialect` engines:** `postgresql`, `mysql`, `mariadb`, `sqlite`, `mssql`, `oracle`, `cockroachdb`, `mongodb`, `dynamodb`, `firestore`, `redis`, `custom`.
+- **Selectable Schema Policies:**
+  - `--id-strategy`: `uuid-v7 | uuid-v4 | ulid | cuid2 | bigint-auto | int-auto | custom`
+  - `--delete-policy`: `soft-delete | hard-delete | hybrid` *(choosing `hard-delete` suppresses `deleted_at` filter warnings)*
+  - `--tenancy-policy`: `single-tenant | multi-tenant-column | multi-tenant-rls | multi-tenant-schema` *(choosing `single-tenant` suppresses `tenant_id` filter warnings)*
 
 ### What `db_migration_engine.py --audit` Performs:
 1. **Polyglot Schema Extraction:** Scans `schema.prisma`, Drizzle (`pgTable`/`mysqlTable`/`sqliteTable`), TypeORM (`@Entity`), SQLAlchemy/Django/SQLModel classes, and `.sql` files without LLM token burn.

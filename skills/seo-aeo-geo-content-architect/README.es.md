@@ -1,13 +1,13 @@
 # Arquitecto de Contenidos SEO, AEO y GEO (`seo-aeo-geo-content-architect`)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge)](SKILL.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue?style=for-the-badge)](SKILL.md)
 [![Standard](https://img.shields.io/badge/Standard-agentskills.io-6B46C1?style=for-the-badge)](https://agentskills.io)
 [![Category](https://img.shields.io/badge/Category-contenido-0EA5E9?style=for-the-badge)](../README.es.md)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](../../LICENSE)
 
 > 🌐 **Language / Idioma:** [English](README.md) | [Español](README.es.md)
 
-Arquitecto de contenidos para posicionamiento orgánico tradicional (**SEO**), motores de respuesta (**AEO**) y motores generativos de IA (**GEO**), con auditoría de *chunking* RAG, validación JSON-LD `@graph` y gobernanza de crawlers (`v1.0.0`).
+Arquitecto SEO, AEO y GEO con política de visibilidad seleccionable (`--visibility-policy`), respeto a voz de marca (`--tone-profile`), validación JSON-LD `@graph` y gobernanza de crawlers (`v1.1.0`).
 
 ---
 

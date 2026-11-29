@@ -5,6 +5,18 @@ Todos los cambios relevantes de este repositorio se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y el proyecto sigue [Versionado Semántico (SemVer)](https://semver.org/lang/es/).
 
+## [2.19.0] - 2026-11-29 (MINOR)
+
+### Agregado
+- **`db-migration-governor` (`1.0.0` → `1.1.0`)**: Ampliación de `--dialect` a 12 motores SQL y NoSQL (`postgresql`, `mysql`, `mariadb`, `sqlite`, `mssql`, `oracle`, `cockroachdb`, `mongodb`, `dynamodb`, `firestore`, `redis`, `custom`) y políticas seleccionables desde `.agent/project-blueprint.json` o CLI (`--id-strategy`, `--delete-policy`, `--tenancy-policy`), desactivando `DB_SOFT_DELETE_OR_TENANT_FILTER_GAP` en proyectos `hard-delete` o `single-tenant`.
+- **`backend-core-governor` (`1.0.0` → `1.1.0`)**: Cobertura políglota ampliada (`.cs`, `.java`, `.kt/.kts`, `.swift`, `.dart`, `.ex/.exs`, `.c/.cpp/.h/.hpp`, `.zig`), detección de variables `.env` por ecosistema y selector `--arch-style` conectado con `.agent/project-blueprint.json` y `.agent/backend-ledger.json`.
+- **`seo-aeo-geo-content-architect` (`1.0.0` → `1.1.0`)**: Políticas `--visibility-policy` (`public-growth`, `selective-ai`, `private-noindex`), `--tone-profile` (`brand-custom`, `conversational`, `storytelling`, `editorial`, `academic`, `geo-strict`) y `--block-ai-bots` con soporte de `.agent/project-blueprint.json`.
+- **`sec-perf-governor` (`1.0.0` → `1.1.0`)**: Cobertura ampliada a 28 extensiones y perfil de ejecución `--runtime-context` (`auto`, `web-server`, `cli`, `library`, `worker`) que suprime falsos positivos de `SYNC_IO_IN_RUNTIME` en inicialización top-level de CLI/librerías manteniéndolos activos dentro de bucles y bloques `async`.
+- **`cluster-sync-governor` (`1.0.0` → `1.1.0`)**: Incorporado `--verify-bilingual-docs` en `cluster_sync_engine.py` para auditar paridad EN/ES de tablas, badges y enlaces localizados entre raíz, índice de skills y los 17 directorios de skills.
+
+### Corregido
+- **`README.es.md`**: Corregidos los enlaces en español que apuntaban a `skills/README.md` hacia [`skills/README.es.md`](skills/README.es.md) y sincronizadas las versiones y descripciones en `catalog.json`, `skills/README.md`, `skills/README.es.md`, `README.md` y `README.es.md` (`v2.19.0`).
+
 ## [2.18.0] - 2026-11-29 (MINOR)
 ### Resumen
 - User-Choice Agnosticism, security hardening (shell=False & PPTX Zip-Bomb/Zip-Slip), polyglot scaffolds/tests, and cluster-sync-governor v1.0.0

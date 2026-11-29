@@ -49,20 +49,7 @@ Sitemap: https://ejemplo.com/sitemap.xml
 
 ---
 
-## 3. Especificación de `/llms.txt`
-
-Archivo Markdown plano ubicado en la raíz del dominio (`https://ejemplo.com/llms.txt`) para orientar a agentes y rastreadores LLM hacia las páginas de mayor autoridad:
-
-```markdown
-# Nombre de la Entidad
-
-> Resumen factual de una línea sobre qué es la organización, su categoría y su cobertura geográfica.
-
-## Páginas Pilar y Documentación Técnica
-- [Título de Página Pilar](https://ejemplo.com/ruta-pilar): Qué explica y qué datos primarios contiene.
-- [Documentación / Estándares](https://ejemplo.com/docs): Especificaciones técnicas y guías verificadas.
-
-## Evidencia, Casos y Entidad
-- [Casos de Estudio](https://ejemplo.com/casos): Métricas reales documentadas en producción.
-- [Equipo y Autoría](https://ejemplo.com/equipo): Perfiles de especialistas y credenciales verificables.
-```
+## 4. Políticas de Visibilidad Seleccionables (v1.1.0 · `--visibility-policy`)
+- **`public-growth`**: Indexación completa + JSON-LD `@graph` + `/llms.txt`.
+- **`selective-ai`**: Permite `Googlebot` y `Bingbot` (`Allow: /`), bloqueando bots de entrenamiento/scraping IA (`GPTBot`, `ClaudeBot`, `CCBot`, `Google-Extended`, `Bytespider` o `--block-ai-bots`).
+- **`private-noindex`**: Para Dashboards privados, SaaS detrás de login o intranets. Exige `<meta name="robots" content="noindex, nofollow">` / `X-Robots-Tag: noindex`, `User-agent: * / Disallow: /` y bloquea la existencia de `/llms.txt` público.

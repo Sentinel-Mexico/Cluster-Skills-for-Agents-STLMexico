@@ -33,4 +33,8 @@ Never add a `NOT NULL` column without a default or rename a live column in a sin
 | `DB_DELETE_OR_UPDATE_WITHOUT_WHERE` | `HIGH` | Accidental full-table wipe via `DELETE FROM` or `UPDATE` lacking a `WHERE` clause |
 | `DB_UNINDEXED_FOREIGN_KEY` | `MEDIUM` | Foreign keys (`*_id`) lacking an index, causing full-table scans on JOINs and lock contention |
 | `DB_SOFT_DELETE_OR_TENANT_FILTER_GAP` | `MEDIUM` | Omitting `WHERE deleted_at IS NULL` or `tenant_id = $1` on multi-tenant / soft-delete tables |
-| `DB_NON_CONCURRENT_INDEX_ON_LARGE_TABLE` | `LOW` | Creating indexes without `CONCURRENTLY` (PostgreSQL) or `IF NOT EXISTS` |
+| `DB_NON_CONCURRENT_INDEX_ON_LARGE_TABLE` | `LOW` | Creating indexes without `CONCURRENTLY` (PostgreSQL/CockroachDB) or `IF NOT EXISTS` |
+
+## v1.1.0 Selectable Engine & Schema Policies (`database_profile`)
+- **Dialects:** `postgresql`, `mysql`, `mariadb`, `sqlite`, `mssql`, `oracle`, `cockroachdb`, `mongodb`, `dynamodb`, `firestore`, `redis`, `custom` (auto-reads `.agent/project-blueprint.json` `database_profile.engine`).
+- **Policies:** `id_strategy` (`uuid-v7`, `uuid-v4`, `ulid`, `cuid2`, `bigint-auto`, `int-auto`, `custom`), `delete_policy` (`soft-delete`, `hard-delete`, `hybrid`), `tenancy_policy` (`single-tenant`, `multi-tenant-column`, `multi-tenant-rls`, `multi-tenant-schema`). Choosing `hard-delete` or `single-tenant` suppresses `DB_SOFT_DELETE_OR_TENANT_FILTER_GAP`.
